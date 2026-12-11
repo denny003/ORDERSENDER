@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="it">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2942">
+  <title>Offerte Agenti — Clienti & Ordini Aperti</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/config/companyConfig.js"></script>
+  <style>
+    :root {
+      --navy: #0b2942;
+      --navy-light: #123b5d;
+      --blue: #2076b5;
+      --ice: #eef5f9;
+      --bg: #f4f7f9;
+      --card-bg: #ffffff;
+      --ink: #0f2434;
+      --muted: #5e7282;
+      --line: #d8e2e8;
+      --green: #16835b;
+      --green-bg: #e6f4ea;
+      --green-text: #137333;
+      --amber-bg: #fef7e0;
+      --amber-text: #b06000;
+      --red-bg: #fce8e6;
+      --red-text: #c5221f;
+      --sky-bg: #e0f2fe;
+      --sky-text: #0369a1;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar-main {
+      background: var(--navy);
+      color: white;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .topbar-content {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #fff;
+    }
+
+    .brand-badge {
+      background: #ffffff;
+      color: var(--navy-light);
+      font-weight: 900;
+      font-size: .95rem;
+      border-radius: 10px;
+      padding: 6px 10px;
+      letter-spacing: .05em;
+    }
+
+    .brand-meta strong {
+      font-size: 1rem;
+      display: block;
+      line-height: 1.2;
+    }
+
+    .brand-meta small {
+      color: #9cd3fc;
+      font-size: .75rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sync-indicator {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-top {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: .82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .15s ease;
+    }
+
+    .btn-top:hover,
+    .btn-top.active {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    @media (min-width: 600px) {
+      .shell {
+        padding: 24px;
+      }
+    }
+
+    .hero-card {
+      background: var(--card-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(11, 41, 66, 0.04);
+    }
+
+    .hero-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .hero-header h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+      color: var(--navy);
+    }
+
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--ice);
+      color: var(--navy-light);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: .82rem;
+      font-weight: 600;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-sub {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      color: var(--navy-light);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: .84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .15s ease;
+    }
+
+    .btn-sub:hover {
+      background: var(--ice);
+    }
+
+    .btn-primary-ui {
+      background: linear-gradient(135deg, #1b6ca8 0%, #0f4f80 100%);
+      border: 1px solid #0f4f80;
+      color: #ffffff;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: .84rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(27, 108, 168, 0.22);
+    }
+
+    .btn-primary-ui:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn-green-ui {
+      background: linear-gradient(135deg, #16835b 0%, #0e5b3f 100%);
+      border: 1px solid #0e5b3f;
+      color: #ffffff;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: .82rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 460px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: #f8fbfd;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .kpi-card.highlight {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border-color: #bae6fd;
+    }
+
+    .kpi-label {
+      font-size: .74rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 850;
+      color: var(--navy);
+      line-height: 1.15;
+    }
+
+    .kpi-card.highlight .kpi-val {
+      color: #0369a1;
+    }
+
+    /* List Card */
+    .clients-card {
+      background: var(--card-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 4px 16px rgba(11, 41, 66, 0.04);
+    }
+
+    .clients-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .clients-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .counter-badge {
+      background: var(--ice);
+      color: var(--navy-light);
+      font-size: .75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 12px;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 34px 10px 36px;
+      border: 1px solid #c9d7df;
+      border-radius: 10px;
+      font-size: .9rem;
+      background: #fafcfe;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--blue);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(32, 118, 181, 0.12);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: .85rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .tabs-group {
+      display: inline-flex;
+      background: #eef3f7;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 0;
+      background: none;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: .8rem;
+      font-weight: 650;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--navy);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .sort-select {
+      padding: 8px 12px;
+      border: 1px solid #c9d7df;
+      border-radius: 10px;
+      background: #fff;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--navy);
+      cursor: pointer;
+    }
+
+    /* Customer Rows */
+    .clients-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .client-row {
+      border: 1px solid #dbe4ea;
+      border-radius: 12px;
+      padding: 14px 16px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: transform .1s ease, border-color .15s ease, box-shadow .15s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .client-row:hover {
+      border-color: #7db4d8;
+      box-shadow: 0 5px 16px rgba(11, 41, 66, 0.08);
+    }
+
+    .client-row.has-open-orders {
+      border-left: 4px solid #16835b;
+    }
+
+    @media (max-width: 720px) {
+      .client-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    .client-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .client-title-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .client-name {
+      font-size: 1.02rem;
+      font-weight: 750;
+      color: var(--navy);
+    }
+
+    .code-pill {
+      background: #eef3f7;
+      color: #334e68;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .74rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .agent-pill {
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: .72rem;
+      font-weight: 650;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .client-sub {
+      font-size: .83rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin-bottom: 6px;
+    }
+
+    .client-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .mini-badge {
+      font-size: .73rem;
+      font-weight: 650;
+      padding: 2px 8px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-badge.pec-ok {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+
+    .mini-badge.pec-missing {
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .mini-badge.sdi {
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    /* Right side: Open orders summary */
+    .client-orders-col {
+      min-width: 230px;
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      padding-left: 14px;
+      border-left: 1px solid #edf2f7;
+    }
+
+    @media (max-width: 720px) {
+      .client-orders-col {
+        min-width: 0;
+        text-align: left;
+        align-items: flex-start;
+        padding-left: 0;
+        padding-top: 10px;
+        border-left: 0;
+        border-top: 1px solid #edf2f7;
+      }
+    }
+
+    .orders-status-pill {
+      font-size: .76rem;
+      font-weight: 750;
+      padding: 4px 10px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .orders-status-pill.open {
+      background: var(--green-bg);
+      color: var(--green-text);
+      border: 1px solid #b7e4c7;
+    }
+
+    .orders-status-pill.none {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+
+    .orders-value {
+      font-size: 1.18rem;
+      font-weight: 850;
+      color: var(--navy);
+      letter-spacing: -.01em;
+    }
+
+    .orders-value.zero {
+      font-size: .92rem;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    .orders-meta-note {
+      font-size: .73rem;
+      color: var(--muted);
+    }
+
+    .open-card-cta {
+      font-size: .75rem;
+      color: var(--blue);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* Modals */
+    dialog {
+      border: 1px solid #94a3b8;
+      border-radius: 14px;
+      padding: 0;
+      width: min(820px, 95vw);
+      max-height: 92vh;
+      box-shadow: 0 22px 48px rgba(11, 41, 66, 0.28);
+      overflow: hidden;
+    }
+
+    dialog::backdrop {
+      background: rgba(11, 41, 66, 0.52);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-shell {
+      display: flex;
+      flex-direction: column;
+      max-height: 92vh;
+    }
+
+    .dialog-head {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      color: #fff;
+    }
+
+    .dialog-head p {
+      margin: 3px 0 0;
+      font-size: .78rem;
+      color: #bae6fd;
+    }
+
+    .icon-close {
+      background: none;
+      border: 0;
+      color: #fff;
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .dialog-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: #f8fafc;
+    }
+
+    .dialog-foot {
+      padding: 12px 18px;
+      border-top: 1px solid #e2e8f0;
+      background: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    fieldset {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 0;
+      background: #ffffff;
+    }
+
+    legend {
+      font-size: .76rem;
+      font-weight: 800;
+      color: var(--navy);
+      padding: 0 6px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+
+      .grid-4 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field span {
+      font-size: .75rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: .88rem;
+      color: var(--ink);
+      background: #ffffff;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(32, 118, 181, 0.12);
+    }
+
+    .pec-highlight {
+      background: #f0f9ff;
+      border: 1.5px solid #38bdf8;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .pec-highlight span {
+      color: #0369a1;
+      font-weight: 800;
+    }
+
+    .orders-panel {
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .orders-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .order-mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .8rem;
+    }
+
+    .order-mini-table th,
+    .order-mini-table td {
+      padding: 6px 8px;
+      border-top: 1px solid #edf2f7;
+      text-align: left;
+    }
+
+    .order-mini-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+      border-top: 0;
+    }
+
+    .status-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: .72rem;
+      font-weight: 700;
+    }
+
+    .st-ricevuto { background: #fef3c7; color: #92400e; }
+    .st-approvato { background: #e0f2fe; color: #0369a1; }
+    .st-magazzino { background: #ede9fe; color: #6d28d9; }
+    .st-spedito { background: #dcfce7; color: #166534; }
+    .st-fatturato { background: #f1f5f9; color: #475569; }
+    .st-respinto { background: #fee2e2; color: #991b1b; }
+
+    .toast-box {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: .86rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+      z-index: 999;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all .2s ease;
+    }
+
+    .toast-box.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Header -->
+  <header class="topbar-main">
+    <div class="topbar-content">
+      <a class="brand-group" href="/">
+        <span class="brand-badge">OA</span>
+        <div class="brand-meta">
+          <strong>Offerte Agenti</strong>
+          <small><span class="sync-indicator" id="statusDot"></span> Rubrica Clienti & Ordini Aperti</small>
+        </div>
+      </a>
+      <div class="top-actions">
+        <a class="btn-top" href="/">🏠 Dashboard</a>
+        <a class="btn-top active" href="/clienti.html">👥 Clienti</a>
+        <a id="adminOrdersTop" class="btn-top hidden" href="/gestione-ordini.html">📦 Ordini & Magazzino</a>
+        <a id="adminProdTop" class="btn-top hidden" href="/pianificazione-produzione.html">🏭 Produzione & Scorte</a>
+        <a class="btn-top" href="/giro-visite.html">📅 Giro Visite</a>
+        <a id="adminConfigTop" class="btn-top hidden" href="/configurazione.html">⚙️ Config</a>
+        <button id="logoutBtn" class="btn-top">Esci</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Hero & KPI -->
+    <section class="hero-card">
+      <div class="hero-header">
+        <div>
+          <h1>👥 Lista Clienti & Ordini Aperti</h1>
+          <span id="userPill" class="user-pill">👤 Caricamento sessione…</span>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="btn-primary-ui" id="openNewCustomerBtn">➕ Nuovo Cliente</button>
+          <button type="button" class="btn-sub" id="refreshBtn">🔄 Aggiorna dati</button>
+          <a class="btn-sub" href="/">← Dashboard</a>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">👥 Clienti assegnati</span>
+          <div class="kpi-val" id="kpiTotalClients">0</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">🏢 Clienti con ordini aperti</span>
+          <div class="kpi-val" id="kpiClientsWithOpen">0</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">📦 Ordini aperti totali</span>
+          <div class="kpi-val" id="kpiOpenOrdersCount">0</div>
+        </div>
+        <div class="kpi-card highlight">
+          <span class="kpi-label">💶 Valore ordini aperti</span>
+          <div class="kpi-val" id="kpiOpenOrdersValue">€ 0,00</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Customers Directory -->
+    <section class="clients-card">
+      <div class="clients-header">
+        <h2>
+          <span>📋</span> Elenco Clienti
+          <span id="visibleCountBadge" class="counter-badge">0</span>
+        </h2>
+        <div class="tabs-group">
+          <button type="button" class="tab-btn active" data-filter="all" id="tabAll">Tutti</button>
+          <button type="button" class="tab-btn" data-filter="open" id="tabOpen">Con ordini aperti</button>
+          <button type="button" class="tab-btn" data-filter="no-pec" id="tabNoPec">Senza PEC</button>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input id="searchInput" type="search" placeholder="Cerca per ragione sociale, codice cliente, città, P.IVA, email o PEC…" autocomplete="off">
+          <button type="button" id="clearSearch" class="search-clear hidden" aria-label="Cancella ricerca">✕</button>
+        </div>
+        <select id="sortSelect" class="sort-select" aria-label="Ordinamento clienti">
+          <option value="open-first">Ordina: Ordini aperti / Valore ↓</option>
+          <option value="name-asc">Ordina: Ragione sociale A → Z</option>
+          <option value="code-asc">Ordina: Codice cliente</option>
+        </select>
+      </div>
+
+      <div id="clientsList" class="clients-list">
+        <div style="text-align:center; padding: 36px 16px; color: var(--muted);">
+          Sincronizzazione clienti e ordini da Google Sheets…
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="text-align: center; padding: 24px 16px 36px; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); margin-top: 36px;">
+    <div>© Pascal Milano / Pascal Cosmesi International — Anagrafica Clienti & Ordini Aperti</div>
+    <div style="margin-top: 6px;">
+      <a href="/privacy.html" style="color: var(--blue); text-decoration: none; font-weight: 500;">🔒 Informativa Privacy & Cookie Policy (GDPR Reg. UE 2016/679)</a>
+    </div>
+  </footer>
+
+  <!-- MODAL: SCHEDA ANAGRAFICA CLIENTE -->
+  <dialog id="customerCardDialog">
+    <form id="customerCardForm" class="dialog-shell">
+      <div class="dialog-head">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 id="cardTitle">Scheda Anagrafica Cliente</h2>
+            <span id="cardCodeBadge" style="background:rgba(255,255,255,0.2); color:#fff; font-size:.75rem; font-weight:700; padding:2px 8px; border-radius:6px;">CLI</span>
+          </div>
+          <p>Visualizza gli ordini aperti e aggiorna l'anagrafica (inclusa la PEC) direttamente sul cloud Google Sheets.</p>
+        </div>
+        <button type="button" class="icon-close" id="closeCardX" aria-label="Chiudi">×</button>
+      </div>
+
+      <div class="dialog-body">
+        <input type="hidden" id="cardCustomerId">
+
+        <!-- Azioni rapide & Riepilogo Ordini Aperti -->
+        <div class="orders-panel">
+          <div class="orders-panel-head">
+            <div>
+              <strong style="color:var(--navy); font-size:.92rem;" id="cardOrdersSummaryTitle">📦 Ordini aperti: 0</strong>
+              <div style="font-size:.78rem; color:var(--muted);" id="cardOrdersSummarySub">Nessun ordine aperto al momento</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a class="btn-primary-ui" id="btnNewOfferForClient" href="/offerta?new=1&type=offer" style="padding:7px 12px; font-size:.8rem;">🏷️ Nuova Offerta</a>
+              <a class="btn-green-ui" id="btnNewOrderForClient" href="/offerta?new=1&type=order" style="padding:7px 12px; font-size:.8rem;">📦 Nuovo Ordine</a>
+            </div>
+          </div>
+          <div id="cardOrdersTableWrap"></div>
+        </div>
+
+        <!-- Dati Anagrafici & Sede -->
+        <fieldset>
+          <legend>📋 Dati Anagrafici & Sede</legend>
+          <div class="grid-2">
+            <label class="field">
+              <span>Ragione Sociale o Nome Azienda *</span>
+              <input id="cardName" required placeholder="Ragione sociale completa">
+            </label>
+            <label class="field">
+              <span>Tipologia / Attività</span>
+              <input id="cardType" placeholder="Es. Rivenditore, Centro estetico, Farmacia">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>Indirizzo (Via e Civico)</span>
+              <input id="cardAddress" placeholder="Via / Piazza e numero civico">
+            </label>
+            <label class="field">
+              <span>Città *</span>
+              <input id="cardCity" required placeholder="Città">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>CAP</span>
+              <input id="cardCap" maxlength="5" placeholder="00000">
+            </label>
+            <label class="field">
+              <span>Provincia (PV)</span>
+              <input id="cardPv" maxlength="2" placeholder="Es. MI, FI, RM" style="text-transform:uppercase;">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>Partita IVA</span>
+              <input id="cardVat" placeholder="IT00000000000">
+            </label>
+            <label class="field">
+              <span>Codice Fiscale</span>
+              <input id="cardTax" placeholder="Codice fiscale" style="text-transform:uppercase;">
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Contatti & Fatturazione Elettronica (con PEC) -->
+        <fieldset>
+          <legend>📞 Contatti, Fatturazione Elettronica & PEC</legend>
+          <div class="grid-2">
+            <label class="field pec-highlight">
+              <span>📨 PEC (Posta Elettronica Certificata)</span>
+              <input type="email" id="cardPec" placeholder="azienda@pec.it" style="text-transform:lowercase;">
+              <small style="font-size:.69rem; color:#075985;">Salvata sul cloud Google (foglio clienti) e riportata su DDT, offerte e ordini.</small>
+            </label>
+            <label class="field">
+              <span>Codice Destinatario SDI (7 car.)</span>
+              <input id="cardSdi" maxlength="7" placeholder="0000000 o codice univoco" style="text-transform:uppercase;">
+            </label>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <label class="field">
+              <span>E-mail Amministrazione</span>
+              <input type="email" id="cardEmail" placeholder="amministrazione@cliente.it">
+            </label>
+            <label class="field">
+              <span>Telefono Fisso</span>
+              <input type="tel" id="cardPhone" placeholder="Es. 02 1234567">
+            </label>
+            <label class="field">
+              <span>Cellulare / WhatsApp</span>
+              <input type="tel" id="cardMobile" placeholder="Es. 333 1234567">
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Pagamento & Banca -->
+        <fieldset>
+          <legend>💳 Pagamento & Banca</legend>
+          <div class="grid-2">
+            <label class="field">
+              <span>Condizione di Pagamento predefinita</span>
+              <input id="cardPayment" placeholder="Es. Ri.Ba. 60 gg. f.m. o Bonifico anticipato">
+            </label>
+            <label class="field">
+              <span>Banca d'appoggio</span>
+              <input id="cardBank" placeholder="Banca e Filiale">
+            </label>
+          </div>
+          <label class="field">
+            <span>IBAN Cliente</span>
+            <input id="cardIban" placeholder="IT00X0000000000000000000000" style="text-transform:uppercase;">
+          </label>
+        </fieldset>
+
+        <!-- Sconti & Note -->
+        <fieldset style="border-color:#7dd3fc; background:#f0f9ff;">
+          <legend style="color:#0369a1;">🏷️ Politica Sconti & Note (Google Drive)</legend>
+          <div class="grid-2">
+            <label class="field">
+              <span>Sconto Massimo Cliente (%)</span>
+              <input type="number" id="cardMaxDiscount" min="0" max="100" step="0.5" placeholder="Es. 30">
+            </label>
+            <label class="field">
+              <span>Tabella Sconti Associata</span>
+              <input id="cardDiscountTable" placeholder="Es. BASE, VIP, TAB_A">
+            </label>
+          </div>
+          <div class="grid-4" style="margin-top:6px;">
+            <label class="field">
+              <span>Sconto 1 (%)</span>
+              <input type="number" id="cardDisc1" min="0" max="100" step="0.5" placeholder="0">
+            </label>
+            <label class="field">
+              <span>Sconto 2 (%)</span>
+              <input type="number" id="cardDisc2" min="0" max="100" step="0.5" placeholder="0">
+            </label>
+            <label class="field">
+              <span>Sconto 3 (%)</span>
+              <input type="number" id="cardDisc3" min="0" max="100" step="0.5" placeholder="0">
+            </label>
+            <label class="field">
+              <span>Sconto 4 (%)</span>
+              <input type="number" id="cardDisc4" min="0" max="100" step="0.5" placeholder="0">
+            </label>
+          </div>
+          <label class="field" style="margin-top:8px;">
+            <span>Note Anagrafica / Commerciali</span>
+            <input id="cardNotes" placeholder="Orari consegna, referente, condizioni particolari…">
+          </label>
+        </fieldset>
+      </div>
+
+      <div class="dialog-foot">
+        <button type="button" class="btn-sub" id="closeCardBtn">Chiudi</button>
+        <button type="submit" class="btn-primary-ui" id="saveCardBtn">💾 Salva su Google Sheets</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: NUOVO CLIENTE -->
+  <dialog id="newCustomerDialog">
+    <form id="newCustomerForm" class="dialog-shell">
+      <div class="dialog-head">
+        <div>
+          <h2>➕ Nuovo Cliente</h2>
+          <p>Il nuovo cliente verrà registrato sul foglio Google <strong>clienti</strong> e assegnato al tuo profilo.</p>
+        </div>
+        <button type="button" class="icon-close" id="closeNewX" aria-label="Chiudi">×</button>
+      </div>
+
+      <div class="dialog-body">
+        <fieldset>
+          <legend>📋 Dati Principali</legend>
+          <div class="grid-2">
+            <label class="field">
+              <span>Ragione Sociale *</span>
+              <input id="newName" required placeholder="Nome azienda o titolare">
+            </label>
+            <label class="field">
+              <span>Città *</span>
+              <input id="newCity" required placeholder="Città">
+            </label>
+          </div>
+          <div class="grid-3">
+            <label class="field">
+              <span>Indirizzo</span>
+              <input id="newAddress" placeholder="Via / Piazza e civico">
+            </label>
+            <label class="field">
+              <span>CAP</span>
+              <input id="newCap" maxlength="5" placeholder="00000">
+            </label>
+            <label class="field">
+              <span>Provincia</span>
+              <input id="newPv" maxlength="2" placeholder="MI" style="text-transform:uppercase;">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>P. IVA / Codice Fiscale</span>
+              <input id="newTax" placeholder="Partita IVA o CF">
+            </label>
+            <label class="field">
+              <span>Codice Destinatario SDI</span>
+              <input id="newSdi" maxlength="7" placeholder="0000000" style="text-transform:uppercase;">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field pec-highlight">
+              <span>📨 PEC (Posta Elettronica Certificata)</span>
+              <input type="email" id="newPec" placeholder="azienda@pec.it" style="text-transform:lowercase;">
+            </label>
+            <label class="field">
+              <span>E-mail Amministrazione</span>
+              <input type="email" id="newEmail" placeholder="email@azienda.it">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>Telefono</span>
+              <input type="tel" id="newPhone" placeholder="02 1234567">
+            </label>
+            <label class="field">
+              <span>Cellulare</span>
+              <input type="tel" id="newMobile" placeholder="333 1234567">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>Condizione Pagamento</span>
+              <input id="newPayment" placeholder="Es. Ri.Ba. 60 gg. f.m.">
+            </label>
+            <label class="field">
+              <span>IBAN</span>
+              <input id="newIban" placeholder="IT00X0000000000000000000000" style="text-transform:uppercase;">
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="dialog-foot">
+        <button type="button" class="btn-sub" id="closeNewBtn">Annulla</button>
+        <button type="submit" class="btn-primary-ui" id="saveNewBtn">💾 Crea cliente su Google Sheets</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast-box"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    let currentUser = null;
+    let allCustomers = [];
+    let allOrders = [];
+    let currentFilter = 'all';
+
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatEuro(val) {
+      const n = Number(val) || 0;
+      return n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+    }
+
+    function formatDate(val) {
+      if (!val) return '—';
+      try {
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return String(val).slice(0, 10);
+        return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      } catch {
+        return String(val);
+      }
+    }
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    async function api(path, opt = {}) {
+      const hdrs = {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        ...(currentUser ? { 'x-oa-user': encodeURIComponent(JSON.stringify(currentUser)) } : {}),
+        ...(opt.headers || {})
+      };
+      const token = localStorage.getItem('oa_session_token');
+      if (token) hdrs['Authorization'] = 'Bearer ' + token;
+
+      const r = await fetch('/api/' + path, {
+        credentials: 'same-origin',
+        ...opt,
+        headers: hdrs
+      });
+      const text = await r.text();
+      let d = {};
+      try { d = text ? JSON.parse(text) : {}; } catch { }
+      if (!r.ok) {
+        const err = new Error(d.error || 'Operazione non riuscita');
+        err.status = r.status;
+        throw err;
+      }
+      return d;
+    }
+
+    function normId(v) {
+      return String(v ?? '').replace(/\.0$/, '').trim().toLowerCase();
+    }
+
+    function normName(v) {
+      return String(v ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function isOrderOpen(ord) {
+      const wf = String(ord.workflow_status || '').toLowerCase().trim();
+      const raw = String(ord.outcome || ord.status || '').toLowerCase().trim();
+      if (wf === 'fatturato' || wf === 'respinto') return false;
+      if (raw.includes('fattur') || raw.includes('respint') || raw.includes('annull') || raw.includes('chius')) return false;
+      return true;
+    }
+
+    function workflowLabel(wf) {
+      const map = {
+        ricevuto: 'Ricevuto',
+        approvato: 'In lavorazione',
+        magazzino: 'In magazzino',
+        spedito: 'Spedito',
+        fatturato: 'Fatturato',
+        respinto: 'Respinto'
+      };
+      return map[wf] || 'Aperto';
+    }
+
+    function getCustomerOrders(customer) {
+      const cId = normId(customer.id);
+      const cCode = normId(customer.code);
+      const cName = normName(customer.name);
+
+      const matched = allOrders.filter(ord => {
+        const oId = normId(ord.customer_id);
+        const oName = normName(ord.customer_name || ord.customerName);
+        if (oId && ((cId && oId === cId) || (cCode && oId === cCode))) return true;
+        if (cName && oName && oName === cName) return true;
+        return false;
+      });
+
+      const openOrders = matched.filter(isOrderOpen);
+      const closedOrders = matched.filter(o => !isOrderOpen(o));
+      const openValue = openOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+
+      return { all: matched, openOrders, closedOrders, openValue };
+    }
+
+    function enrichedCustomers() {
+      return allCustomers.map(c => ({
+        ...c,
+        _orders: getCustomerOrders(c)
+      }));
+    }
+
+    function renderKpis(list) {
+      let clientsWithOpen = 0;
+      let openOrdersCount = 0;
+      let openOrdersValue = 0;
+      let missingPecCount = 0;
+
+      for (const c of list) {
+        if (!String(c.pec || '').trim()) missingPecCount++;
+        if (c._orders.openOrders.length > 0) {
+          clientsWithOpen++;
+          openOrdersCount += c._orders.openOrders.length;
+          openOrdersValue += c._orders.openValue;
+        }
+      }
+
+      $('kpiTotalClients').textContent = list.length;
+      $('kpiClientsWithOpen').textContent = clientsWithOpen;
+      $('kpiOpenOrdersCount').textContent = openOrdersCount;
+      $('kpiOpenOrdersValue').textContent = formatEuro(openOrdersValue);
+
+      $('tabAll').textContent = `Tutti (${list.length})`;
+      $('tabOpen').textContent = `Con ordini aperti (${clientsWithOpen})`;
+      $('tabNoPec').textContent = `Senza PEC (${missingPecCount})`;
+    }
+
+    function renderList() {
+      const list = enrichedCustomers();
+      renderKpis(list);
+
+      const q = $('searchInput').value.trim().toLowerCase();
+      $('clearSearch').classList.toggle('hidden', !q);
+
+      let filtered = list.filter(c => {
+        if (currentFilter === 'open' && c._orders.openOrders.length === 0) return false;
+        if (currentFilter === 'no-pec' && String(c.pec || '').trim() !== '') return false;
+        if (!q) return true;
+        const haystack = [
+          c.name,
+          c.code,
+          c.id,
+          c.city,
+          c.province,
+          c.address,
+          c.vatNumber,
+          c.taxCode,
+          c.email,
+          c.pec,
+          c.sdi,
+          c.phone,
+          c.mobile,
+          c.sourceAgent,
+          c.agentId
+        ].filter(Boolean).join(' ').toLowerCase();
+        return haystack.includes(q);
+      });
+
+      const sortMode = $('sortSelect').value;
+      filtered.sort((a, b) => {
+        if (sortMode === 'open-first') {
+          const diffCount = (b._orders.openOrders.length > 0 ? 1 : 0) - (a._orders.openOrders.length > 0 ? 1 : 0);
+          if (diffCount !== 0) return diffCount;
+          if (b._orders.openValue !== a._orders.openValue) return b._orders.openValue - a._orders.openValue;
+          return String(a.name || '').localeCompare(String(b.name || ''), 'it');
+        }
+        if (sortMode === 'code-asc') {
+          return String(a.code || a.id || '').localeCompare(String(b.code || b.id || ''), 'it', { numeric: true });
+        }
+        return String(a.name || '').localeCompare(String(b.name || ''), 'it');
+      });
+
+      $('visibleCountBadge').textContent = filtered.length;
+
+      if (!filtered.length) {
+        $('clientsList').innerHTML = `
+          <div style="text-align:center; padding: 38px 16px; color: var(--muted);">
+            <div style="font-size:2rem; margin-bottom:8px;">🔎</div>
+            <strong style="color:var(--navy);">Nessun cliente trovato</strong>
+            <p style="font-size:.85rem; margin:6px 0 0;">${q ? 'Prova a modificare la ricerca inserita.' : 'Nessun cliente corrisponde al filtro selezionato.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const isAdmin = currentUser?.role === 'admin';
+
+      $('clientsList').innerHTML = filtered.map(c => {
+        const openCount = c._orders.openOrders.length;
+        const openVal = c._orders.openValue;
+        const closedCount = c._orders.closedOrders.length;
+        const locationStr = [c.address, [c.postalCode, c.city, c.province ? `(${c.province})` : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+        const contactStr = [c.phone, c.mobile, c.email].filter(Boolean).join(' · ');
+
+        const statusBreakdown = {};
+        for (const o of c._orders.openOrders) {
+          const lbl = workflowLabel(o.workflow_status);
+          statusBreakdown[lbl] = (statusBreakdown[lbl] || 0) + 1;
+        }
+        const statusSummary = Object.entries(statusBreakdown).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(' · ');
+
+        return `
+          <div class="client-row ${openCount > 0 ? 'has-open-orders' : ''}" data-client-id="${esc(c.id || c.code)}">
+            <div class="client-main">
+              <div class="client-title-line">
+                <span class="client-name">${esc(c.name || 'Cliente senza nome')}</span>
+                <span class="code-pill">#${esc(c.code || c.id || '—')}</span>
+                ${isAdmin && (c.sourceAgent || c.agentId) ? `<span class="agent-pill">👤 ${esc(c.sourceAgent || c.agentId)}</span>` : ''}
+              </div>
+              <div class="client-sub">
+                ${locationStr ? `<span>📍 ${esc(locationStr)}</span>` : ''}
+                ${contactStr ? `<span>📞 ${esc(contactStr)}</span>` : ''}
+              </div>
+              <div class="client-badges">
+                ${c.pec
+                  ? `<span class="mini-badge pec-ok">📨 PEC: ${esc(c.pec)}</span>`
+                  : `<span class="mini-badge pec-missing">⚠️ PEC non inserita</span>`}
+                ${c.sdi ? `<span class="mini-badge sdi">SDI: ${esc(c.sdi)}</span>` : ''}
+                ${(c.vatNumber || c.taxCode) ? `<span class="mini-badge sdi">P.IVA/CF: ${esc(c.vatNumber || c.taxCode)}</span>` : ''}
+              </div>
+            </div>
+
+            <div class="client-orders-col">
+              ${openCount > 0 ? `
+                <span class="orders-status-pill open">📦 ${openCount} ${openCount === 1 ? 'ordine aperto' : 'ordini aperti'}</span>
+                <div class="orders-value">${formatEuro(openVal)}</div>
+                <div class="orders-meta-note">${esc(statusSummary)}</div>
+              ` : `
+                <span class="orders-status-pill none">Nessun ordine aperto</span>
+                <div class="orders-value zero">€ 0,00</div>
+                ${closedCount > 0 ? `<div class="orders-meta-note">Storico evasi: ${closedCount}</div>` : ''}
+              `}
+              <span class="open-card-cta">Apri scheda anagrafica ›</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.client-row').forEach(el => {
+        el.onclick = () => openCustomerCard(el.dataset.clientId);
+      });
+    }
+
+    function openCustomerCard(customerId) {
+      const c = allCustomers.find(x => String(x.id) === String(customerId) || String(x.code) === String(customerId));
+      if (!c) return;
+
+      const ordInfo = getCustomerOrders(c);
+
+      $('cardCustomerId').value = c.id || c.code || '';
+      $('cardTitle').textContent = c.name || 'Scheda Anagrafica Cliente';
+      $('cardCodeBadge').textContent = `#${c.code || c.id || 'CLI'}`;
+
+      const clientQuery = `clientId=${encodeURIComponent(c.id || c.code || '')}&client=${encodeURIComponent(c.name || '')}`;
+      $('btnNewOfferForClient').href = `/offerta?new=1&type=offer&${clientQuery}`;
+      $('btnNewOrderForClient').href = `/offerta?new=1&type=order&${clientQuery}`;
+
+      if (ordInfo.openOrders.length > 0) {
+        $('cardOrdersSummaryTitle').textContent = `📦 Ordini aperti: ${ordInfo.openOrders.length} · Valore: ${formatEuro(ordInfo.openValue)}`;
+        $('cardOrdersSummarySub').textContent = ordInfo.closedOrders.length
+          ? `Inclusi nello storico anche ${ordInfo.closedOrders.length} ordini chiusi/fatturati.`
+          : 'Ordini attualmente in corso per questo cliente.';
+        $('cardOrdersTableWrap').innerHTML = `
+          <div style="overflow-x:auto;">
+            <table class="order-mini-table">
+              <thead>
+                <tr>
+                  <th>Numero Ordine</th>
+                  <th>Data</th>
+                  <th>Stato</th>
+                  <th style="text-align:right;">Importo</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ordInfo.openOrders.map(o => `
+                  <tr>
+                    <td><strong>${esc(o.number || o.id)}</strong>${o.ddt_number ? `<br><small style="color:#64748b;">DDT: ${esc(o.ddt_number)}</small>` : ''}</td>
+                    <td>${formatDate(o.submitted_at)}</td>
+                    <td><span class="status-tag st-${esc(o.workflow_status || 'ricevuto')}">${esc(workflowLabel(o.workflow_status))}</span></td>
+                    <td style="text-align:right; font-weight:750; color:var(--navy);">${formatEuro(o.total)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        $('cardOrdersSummaryTitle').textContent = '📦 Ordini aperti: 0 (€ 0,00)';
+        $('cardOrdersSummarySub').textContent = ordInfo.closedOrders.length
+          ? `Nessun ordine aperto. Storico ordini chiusi/evasi: ${ordInfo.closedOrders.length}.`
+          : 'Nessun ordine registrato per questo cliente.';
+        $('cardOrdersTableWrap').innerHTML = '';
+      }
+
+      $('cardName').value = c.name || '';
+      $('cardType').value = c.type || c.activity || '';
+      $('cardAddress').value = c.address || '';
+      $('cardCity').value = c.city || '';
+      $('cardCap').value = c.postalCode || '';
+      $('cardPv').value = c.province || '';
+      $('cardVat').value = c.vatNumber || '';
+      $('cardTax').value = c.taxCode || '';
+      $('cardPec').value = c.pec || '';
+      $('cardSdi').value = c.sdi || '';
+      $('cardEmail').value = c.email || '';
+      $('cardPhone').value = c.phone || '';
+      $('cardMobile').value = c.mobile || '';
+      $('cardPayment').value = c.payment || '';
+      $('cardBank').value = c.bank || '';
+      $('cardIban').value = c.iban || '';
+      $('cardMaxDiscount').value = (c.maxDiscount != null && c.maxDiscount !== '') ? c.maxDiscount : '';
+      $('cardDiscountTable').value = c.discountTable || '';
+      $('cardDisc1').value = Number(c.discount1) > 0 ? c.discount1 : '';
+      $('cardDisc2').value = Number(c.discount2) > 0 ? c.discount2 : '';
+      $('cardDisc3').value = Number(c.discount3) > 0 ? c.discount3 : '';
+      $('cardDisc4').value = Number(c.discount4) > 0 ? c.discount4 : '';
+      $('cardNotes').value = c.notes || '';
+
+      $('customerCardDialog').showModal();
+    }
+
+    $('customerCardForm').onsubmit = async e => {
+      e.preventDefault();
+      const id = $('cardCustomerId').value.trim();
+      const name = $('cardName').value.trim();
+      const city = $('cardCity').value.trim();
+      if (!name || !city) {
+        alert('Ragione Sociale e Città sono campi obbligatori.');
+        return;
+      }
+
+      const btn = $('saveCardBtn');
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Salvataggio su Google Sheets…';
+
+      const payload = {
+        id,
+        code: id,
+        name,
+        type: $('cardType').value.trim(),
+        address: $('cardAddress').value.trim(),
+        city,
+        postalCode: $('cardCap').value.trim(),
+        province: $('cardPv').value.trim().toUpperCase(),
+        vatNumber: $('cardVat').value.trim(),
+        taxCode: $('cardTax').value.trim().toUpperCase(),
+        pec: $('cardPec').value.trim().toLowerCase(),
+        sdi: $('cardSdi').value.trim().toUpperCase(),
+        email: $('cardEmail').value.trim(),
+        phone: $('cardPhone').value.trim(),
+        mobile: $('cardMobile').value.trim(),
+        payment: $('cardPayment').value.trim(),
+        bank: $('cardBank').value.trim(),
+        iban: $('cardIban').value.trim().replace(/\s+/g, '').toUpperCase(),
+        maxDiscount: $('cardMaxDiscount').value.trim() !== '' ? Number($('cardMaxDiscount').value) : null,
+        discountTable: $('cardDiscountTable').value.trim(),
+        discount1: $('cardDisc1').value.trim() !== '' ? Number($('cardDisc1').value) : 0,
+        discount2: $('cardDisc2').value.trim() !== '' ? Number($('cardDisc2').value) : 0,
+        discount3: $('cardDisc3').value.trim() !== '' ? Number($('cardDisc3').value) : 0,
+        discount4: $('cardDisc4').value.trim() !== '' ? Number($('cardDisc4').value) : 0,
+        notes: $('cardNotes').value.trim()
+      };
+
+      try {
+        const res = await api('customers/update', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const updated = res.customer || payload;
+        const idx = allCustomers.findIndex(x => String(x.id) === String(id) || String(x.code) === String(id));
+        if (idx >= 0) {
+          allCustomers[idx] = { ...allCustomers[idx], ...updated };
+        }
+        localStorage.setItem('oa_cached_customers', JSON.stringify(allCustomers));
+        renderList();
+        $('customerCardDialog').close();
+        toast(`Scheda di "${updated.name}" salvata su Google Sheets!`);
+      } catch (err) {
+        alert(`Errore salvataggio su Google Sheets: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    };
+
+    $('newCustomerForm').onsubmit = async e => {
+      e.preventDefault();
+      const name = $('newName').value.trim();
+      const city = $('newCity').value.trim();
+      if (!name || !city) {
+        alert('Inserisci almeno Ragione Sociale e Città.');
+        return;
+      }
+
+      const btn = $('saveNewBtn');
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Salvataggio su Google Sheets…';
+
+      try {
+        const res = await api('customers', {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            city,
+            address: $('newAddress').value.trim(),
+            postalCode: $('newCap').value.trim(),
+            province: $('newPv').value.trim().toUpperCase(),
+            tax: $('newTax').value.trim(),
+            sdi: $('newSdi').value.trim().toUpperCase(),
+            pec: $('newPec').value.trim().toLowerCase(),
+            email: $('newEmail').value.trim(),
+            phone: $('newPhone').value.trim(),
+            mobile: $('newMobile').value.trim(),
+            payment: $('newPayment').value.trim(),
+            iban: $('newIban').value.trim().replace(/\s+/g, '').toUpperCase(),
+            agentId: currentUser?.agentCode || 'AG01'
+          })
+        });
+        if (res.customer) {
+          allCustomers.push(res.customer);
+          localStorage.setItem('oa_cached_customers', JSON.stringify(allCustomers));
+          renderList();
+          $('newCustomerForm').reset();
+          $('newCustomerDialog').close();
+          toast(`Nuovo cliente "${res.customer.name}" creato su Google Sheets!`);
+        }
+      } catch (err) {
+        alert(`Errore creazione cliente: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    };
+
+    $('closeCardX').onclick = () => $('customerCardDialog').close();
+    $('closeCardBtn').onclick = () => $('customerCardDialog').close();
+    $('openNewCustomerBtn').onclick = () => $('newCustomerDialog').showModal();
+    $('closeNewX').onclick = () => $('newCustomerDialog').close();
+    $('closeNewBtn').onclick = () => $('newCustomerDialog').close();
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        renderList();
+      };
+    });
+
+    $('searchInput').oninput = renderList;
+    $('clearSearch').onclick = () => {
+      $('searchInput').value = '';
+      renderList();
+      $('searchInput').focus();
+    };
+    $('sortSelect').onchange = renderList;
+
+    $('logoutBtn').onclick = async () => {
+      try { await api('logout', { method: 'POST', body: '{}' }); } catch { }
+      localStorage.removeItem('oa_session_user');
+      localStorage.removeItem('oa_session_token');
+      window.location.href = '/';
+    };
+
+    async function load() {
+      try {
+        const me = await api('session');
+        currentUser = me.user;
+        localStorage.setItem('oa_session_user', JSON.stringify(currentUser));
+      } catch (err) {
+        if (err.status === 401) {
+          window.location.href = '/';
+          return;
+        }
+        const cachedUser = localStorage.getItem('oa_session_user');
+        if (cachedUser) {
+          currentUser = JSON.parse(cachedUser);
+        } else {
+          window.location.href = '/';
+          return;
+        }
+      }
+
+      const roleBadge = currentUser.role === 'admin' ? 'Amministrazione' : (currentUser.role === 'area_head' ? 'Capo area' : 'Agente');
+      $('userPill').textContent = `👤 ${currentUser.name} (${roleBadge}${currentUser.agentCode ? ' · ' + currentUser.agentCode : ''})`;
+
+      if (currentUser.role === 'admin') {
+        $('adminOrdersTop').classList.remove('hidden');
+        $('adminProdTop').classList.remove('hidden');
+        $('adminConfigTop').classList.remove('hidden');
+      }
+
+      $('clientsList').innerHTML = '<div style="text-align:center; padding: 36px 16px; color: var(--muted);">Caricamento clienti e ordini aperti da Google Sheets…</div>';
+
+      try {
+        if (window.companyConfigPromise) {
+          try { await window.companyConfigPromise; } catch { }
+        }
+        const custId = window.companyConfig?.customers?.spreadsheetId || '1rkFDBTCJD3JlrcvyOPGHjYTJDkjuMc24dJ7l6EqQ6I8';
+        const custTab = window.companyConfig?.customers?.tab || 'clienti';
+        const repoId = window.companyConfig?.repository?.spreadsheetId || '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
+
+        const [custRes, ordRes] = await Promise.all([
+          api(`customers?id=${encodeURIComponent(custId)}&tab=${encodeURIComponent(custTab)}`),
+          api(`orders?id=${encodeURIComponent(repoId)}`)
+        ]);
+
+        allCustomers = custRes.customers || [];
+        allOrders = ordRes.orders || [];
+
+        localStorage.setItem('oa_cached_customers', JSON.stringify(allCustomers));
+        localStorage.setItem('oa_cached_orders_clients', JSON.stringify(allOrders));
+        $('statusDot').style.background = '#34d399';
+      } catch (err) {
+        console.warn('Errore caricamento live, uso cache locale:', err.message);
+        $('statusDot').style.background = '#fbbf24';
+        const cCache = localStorage.getItem('oa_cached_customers');
+        const oCache = localStorage.getItem('oa_cached_orders_clients');
+        if (cCache) {
+          allCustomers = JSON.parse(cCache);
+          allOrders = oCache ? JSON.parse(oCache) : [];
+          toast('Modalità offline: visualizzazione dati salvati in cache');
+        } else {
+          $('clientsList').innerHTML = `
+            <div style="text-align:center; padding: 32px; color: var(--red-text);">
+              Impossibile caricare i clienti da Google Sheets: ${esc(err.message)}
+            </div>
+          `;
+          return;
+        }
+      }
+
+      renderList();
+    }
+
+    $('refreshBtn').onclick = load;
+    load();
+  </script>
+</body>
+
+</html>
+

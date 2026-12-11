@@ -505,6 +505,7 @@ function showCustomer() {
 
   const extraBadges = [];
   if (c.payment) extraBadges.push(`Pagamento: ${c.payment}`);
+  if (c.pec) extraBadges.push(`PEC: ${c.pec}`);
   if (c.sdi) extraBadges.push(`SDI: ${c.sdi}`);
   if (c.iban) extraBadges.push(`IBAN: ${c.iban}`);
   if (c.bank) extraBadges.push(`Banca: ${c.bank}`);
@@ -567,6 +568,7 @@ function openCustomerCard(customerId) {
   $('cardCustomerVat').value = c.vatNumber || '';
   $('cardCustomerTax').value = c.taxCode || '';
   $('cardCustomerSdi').value = c.sdi || '';
+  if ($('cardCustomerPec')) $('cardCustomerPec').value = c.pec || '';
   $('cardCustomerEmail').value = c.email || '';
   $('cardCustomerPhone').value = c.phone || '';
   $('cardCustomerMobile').value = c.mobile || '';
@@ -612,6 +614,7 @@ async function saveCustomerCard() {
     vatNumber: $('cardCustomerVat').value.trim(),
     taxCode: $('cardCustomerTax').value.trim().toUpperCase(),
     sdi: $('cardCustomerSdi').value.trim().toUpperCase(),
+    pec: ($('cardCustomerPec')?.value || '').trim().toLowerCase(),
     email: $('cardCustomerEmail').value.trim(),
     phone: $('cardCustomerPhone').value.trim(),
     mobile: $('cardCustomerMobile').value.trim(),
@@ -889,14 +892,19 @@ function buildPrintOffer() {
   const c = customerData(), t = totals(), agent = currentAgent(), label = documentType === 'order' ? 'ORDINE CLIENTE' : 'OFFERTA CLIENTE';
   const gdprClause = `Informativa Privacy (Reg. UE 2016/679): I dati personali sono trattati per finalità contrattuali e precontrattuali ex art. 6(1)(b) GDPR. Per diritti (artt. 15-22 GDPR) consultare /privacy.html o scrivere a info@pascalmilano.it.`;
   const baseLegal = esc(companyProfile.footerText || companyProfile.legalNotes || `I prezzi sono riservati al cliente intestatario e validi per il periodo indicato. L'${documentType === 'order' ? 'ordine' : 'offerta'} non costituisce conferma definitiva.`);
-  $('printOffer').innerHTML = `<div class="print-sheet"><div class="print-parties"><div class="print-party"><label>AGENTE / AZIENDA</label><strong>${esc(companyProfile.companyName || companyProfile.displayName)}</strong><br>${esc(companyAddressLine())}<br>${esc(companyContactLine())}<br>${esc(agent.name)}</div><div class="print-party"><label>SPETT.LE CLIENTE</label><strong>${esc(c.name || 'Cliente da selezionare')}</strong><br>${esc([c.address, c.postalCode, c.city, c.province].filter(Boolean).join(' · '))}<br>${esc([c.phone, c.email].filter(Boolean).join(' · '))}</div></div><div class="print-title-row"><h1>${label}</h1><strong>${offerNumber()}</strong></div><table class="print-commerce"><tr><td><span>Data</span>${new Date().toLocaleDateString('it-IT')}</td><td><span>Pagamento</span>${esc(currentPaymentValue())}</td><td><span>Spedizione</span>${esc($('shipping').value)}</td><td><span>Validità</span>${esc($('validity').value)}</td></tr></table><table class="print-lines"><thead><tr><th class="code">Codice</th><th class="desc">Descrizione</th><th class="qty num">Q.tà</th><th class="price num">Listino</th><th class="discounts">Sconti / ricarico</th><th class="total num">Totale</th><th class="vat num">IVA</th></tr></thead><tbody>${items.map(i => `<tr><td>${esc(i.product.code)}</td><td>${esc(i.product.description)}</td><td class="num">${num.format(i.qty)}</td><td class="num">${num.format(i.product.price)}</td><td>${esc(discountLabel(i))}</td><td class="num"><strong>${num.format(lineNet(i))}</strong></td><td class="num">${i.product.vat || 22}%</td></tr>`).join('')}</tbody></table><div class="print-bottom"><div class="print-notes-dense"><strong>NOTE E CONDIZIONI</strong><p>${esc($('notes').value || companyProfile.legalNotes || 'Prezzi IVA esclusa salvo diversa indicazione. Disponibilità e tempi di consegna da confermare.')}</p></div><div class="print-totals-dense"><div><span>Imponibile</span><strong>${euro.format(t.net)}</strong></div><div><span>IVA</span><strong>${euro.format(t.vat)}</strong></div><div><span>TOTALE ${documentType === 'order' ? 'ORDINE' : 'OFFERTA'}</span><strong>${euro.format(t.grand)}</strong></div></div></div><div class="print-legal-dense">${baseLegal}<br><span style="font-size:0.75rem; color:#666;">${gdprClause}</span></div></div>`;
+  const fiscalLine = [
+    c.vatNumber ? `P.IVA ${c.vatNumber}` : (c.taxCode ? `C.F. ${c.taxCode}` : ''),
+    c.sdi ? `SDI ${c.sdi}` : '',
+    c.pec ? `PEC ${c.pec}` : ''
+  ].filter(Boolean).join(' · ');
+  $('printOffer').innerHTML = `<div class="print-sheet"><div class="print-parties"><div class="print-party"><label>AGENTE / AZIENDA</label><strong>${esc(companyProfile.companyName || companyProfile.displayName)}</strong><br>${esc(companyAddressLine())}<br>${esc(companyContactLine())}<br>${esc(agent.name)}</div><div class="print-party"><label>SPETT.LE CLIENTE</label><strong>${esc(c.name || 'Cliente da selezionare')}</strong><br>${esc([c.address, c.postalCode, c.city, c.province].filter(Boolean).join(' · '))}<br>${esc([c.phone, c.email].filter(Boolean).join(' · '))}${fiscalLine ? `<br>${esc(fiscalLine)}` : ''}</div></div><div class="print-title-row"><h1>${label}</h1><strong>${offerNumber()}</strong></div><table class="print-commerce"><tr><td><span>Data</span>${new Date().toLocaleDateString('it-IT')}</td><td><span>Pagamento</span>${esc(currentPaymentValue())}</td><td><span>Spedizione</span>${esc($('shipping').value)}</td><td><span>Validità</span>${esc($('validity').value)}</td></tr></table><table class="print-lines"><thead><tr><th class="code">Codice</th><th class="desc">Descrizione</th><th class="qty num">Q.tà</th><th class="price num">Listino</th><th class="discounts">Sconti / ricarico</th><th class="total num">Totale</th><th class="vat num">IVA</th></tr></thead><tbody>${items.map(i => `<tr><td>${esc(i.product.code)}</td><td>${esc(i.product.description)}</td><td class="num">${num.format(i.qty)}</td><td class="num">${num.format(i.product.price)}</td><td>${esc(discountLabel(i))}</td><td class="num"><strong>${num.format(lineNet(i))}</strong></td><td class="num">${i.product.vat || 22}%</td></tr>`).join('')}</tbody></table><div class="print-bottom"><div class="print-notes-dense"><strong>NOTE E CONDIZIONI</strong><p>${esc($('notes').value || companyProfile.legalNotes || 'Prezzi IVA esclusa salvo diversa indicazione. Disponibilità e tempi di consegna da confermare.')}</p></div><div class="print-totals-dense"><div><span>Imponibile</span><strong>${euro.format(t.net)}</strong></div><div><span>IVA</span><strong>${euro.format(t.vat)}</strong></div><div><span>TOTALE ${documentType === 'order' ? 'ORDINE' : 'OFFERTA'}</span><strong>${euro.format(t.grand)}</strong></div></div></div><div class="print-legal-dense">${baseLegal}<br><span style="font-size:0.75rem; color:#666;">${gdprClause}</span></div></div>`;
 }
 
 function exportExcel() {
   if (!canExport()) return;
   const c = customerData(), t = totals(), label = documentType === 'order' ? 'ORDINE' : 'OFFERTA';
   const rows = items.map(i => `<tr><td>${esc(i.product.code)}</td><td>${esc(i.product.description)}</td><td>${esc(i.product.brand)}</td><td>${i.qty}</td><td>${i.product.price}</td>${i.discounts.map(d => `<td>${d}</td>`).join('')}<td>${i.markup}</td><td>${effectiveDiscount(i.discounts).toFixed(2)}</td><td>${lineNet(i).toFixed(2)}</td><td>${i.product.vat || 22}</td></tr>`).join('');
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table><tr><th colspan="13">${label} CLIENTE ${offerNumber()}</th></tr><tr><td>Azienda</td><td colspan="12">${esc(companyProfile.companyName || companyProfile.displayName)}</td></tr><tr><td>Dati azienda</td><td colspan="12">${esc([companyAddressLine(), companyContactLine()].filter(Boolean).join(' · '))}</td></tr><tr><td>Cliente</td><td colspan="12">${esc(c.name)}</td></tr><tr><td>Indirizzo</td><td colspan="12">${esc(c.address)}</td></tr><tr><th>Codice</th><th>Descrizione</th><th>Marca</th><th>Quantità</th><th>Listino</th><th>Sconto 1</th><th>Sconto 2</th><th>Sconto 3</th><th>Sconto 4</th><th>Ricarico</th><th>Sconto equivalente</th><th>Totale netto</th><th>IVA %</th></tr>${rows}<tr><td colspan="11">Imponibile</td><td>${t.net.toFixed(2)}</td></tr><tr><td colspan="11">IVA</td><td>${t.vat.toFixed(2)}</td></tr><tr><td colspan="11">Totale ${label.toLowerCase()}</td><td>${t.grand.toFixed(2)}</td></tr></table></body></html>`;
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table><tr><th colspan="13">${label} CLIENTE ${offerNumber()}</th></tr><tr><td>Azienda</td><td colspan="12">${esc(companyProfile.companyName || companyProfile.displayName)}</td></tr><tr><td>Dati azienda</td><td colspan="12">${esc([companyAddressLine(), companyContactLine()].filter(Boolean).join(' · '))}</td></tr><tr><td>Cliente</td><td colspan="12">${esc(c.name)}</td></tr><tr><td>Indirizzo</td><td colspan="12">${esc(c.address)}</td></tr>${c.pec ? `<tr><td>PEC</td><td colspan="12">${esc(c.pec)}</td></tr>` : ''}${c.sdi ? `<tr><td>Codice SDI</td><td colspan="12">${esc(c.sdi)}</td></tr>` : ''}<tr><th>Codice</th><th>Descrizione</th><th>Marca</th><th>Quantità</th><th>Listino</th><th>Sconto 1</th><th>Sconto 2</th><th>Sconto 3</th><th>Sconto 4</th><th>Ricarico</th><th>Sconto equivalente</th><th>Totale netto</th><th>IVA %</th></tr>${rows}<tr><td colspan="11">Imponibile</td><td>${t.net.toFixed(2)}</td></tr><tr><td colspan="11">IVA</td><td>${t.vat.toFixed(2)}</td></tr><tr><td colspan="11">Totale ${label.toLowerCase()}</td><td>${t.grand.toFixed(2)}</td></tr></table></body></html>`;
   const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -938,6 +946,7 @@ function submissionPayload() {
       customerProvince: c.province || '',
       customerVat: c.vatNumber || c.taxCode || '',
       customerEmail: c.email || '',
+      customerPec: c.pec || '',
       sdi: c.sdi || '',
       iban: c.iban || '',
       bank: c.bank || '',
@@ -1120,6 +1129,7 @@ function normalizeClients(rows) {
       phone: pick(r, 'Telefono', 'Tel'),
       mobile: pick(r, 'Cellulare', 'Cell', 'Mobile'),
       email: pick(r, 'E-mail', 'Email'),
+      pec: pick(r, 'Pec', 'PEC', 'Posta elettronica certificata'),
       sdi: pick(r, 'Sdi', 'Univoco', 'Destinatario'),
       iban: pick(r, 'Iban'),
       bank: pick(r, 'Banca', 'Appoggio'),
@@ -1287,6 +1297,7 @@ function bindEvents() {
     const address = $('newCustomerAddress').value.trim();
     const tax = ($('newCustomerTax')?.value || '').trim();
     const sdi = ($('newCustomerSdi')?.value || '').trim();
+    const pec = ($('newCustomerPec')?.value || '').trim().toLowerCase();
     const email = ($('newCustomerEmail')?.value || '').trim();
     const phone = ($('newCustomerPhone')?.value || '').trim();
     const mobile = ($('newCustomerMobile')?.value || '').trim();
@@ -1324,6 +1335,7 @@ function bindEvents() {
           address,
           tax,
           sdi,
+          pec,
           email,
           phone,
           mobile,
@@ -1356,6 +1368,7 @@ function bindEvents() {
         phone,
         mobile,
         email,
+        pec,
         sdi,
         iban,
         bank,
@@ -1476,9 +1489,13 @@ async function start() {
     roleOptions();
     updateFilters();
     restoreOffer();
-    if (params.get('client')) {
-      const qClient = decodeURIComponent(params.get('client')).trim().toLowerCase();
-      const match = visibleClients().find(c => (c.name || '').toLowerCase().includes(qClient));
+    if (params.get('clientId') || params.get('client')) {
+      const qId = (params.get('clientId') || '').trim();
+      const qClient = decodeURIComponent(params.get('client') || '').trim().toLowerCase();
+      const match = visibleClients().find(c =>
+        (qId && (String(c.id) === qId || String(c.code) === qId)) ||
+        (qClient && (c.name || '').toLowerCase().includes(qClient))
+      );
       if (match) {
         $('customerSelect').value = String(match.id);
         showCustomer();

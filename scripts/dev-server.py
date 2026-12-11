@@ -154,6 +154,7 @@ class LocalDevHandler(SimpleHTTPRequestHandler):
             '/offerta': '/offerta.html',
             '/configurazione': '/configurazione.html',
             '/giro-visite': '/giro-visite.html',
+            '/clienti': '/clienti.html',
             '/privacy': '/privacy.html'
         }
         if url_path in clean_routes:

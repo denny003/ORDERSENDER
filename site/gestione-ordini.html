@@ -1830,6 +1830,11 @@
             <input type="email" id="modalCustomerEmail" placeholder="amministrazione@cliente.it">
           </div>
         </div>
+
+        <div class="field" style="margin-top:10px;">
+          <span>PEC Cliente (Posta Elettronica Certificata — stampata su DDT)</span>
+          <input type="email" id="modalCustomerPec" placeholder="azienda@pec.it" style="text-transform:lowercase;">
+        </div>
       </div>
 
       <div class="field">
@@ -2643,6 +2648,7 @@
       $('modalBankInfo').value = ord.bank_info || ord.payload?.bank || cust.bank || '';
       $('modalIban').value = ord.iban || ord.payload?.iban || cust.iban || '';
       $('modalCustomerEmail').value = ord.customer_email || ord.payload?.customerEmail || cust.email || '';
+      if ($('modalCustomerPec')) $('modalCustomerPec').value = ord.customer_pec || ord.payload?.customerPec || cust.pec || '';
       $('modalNotes').value = ord.notes || ord.payload?.notes || '';
 
       $('statusModal').showModal();
@@ -2669,6 +2675,7 @@
         bankInfo: $('modalBankInfo').value.trim(),
         iban: $('modalIban').value.trim().replace(/\s+/g, ''),
         customerEmail: $('modalCustomerEmail').value.trim(),
+        customerPec: ($('modalCustomerPec')?.value || '').trim().toLowerCase(),
         notes: $('modalNotes').value.trim()
       };
     }
@@ -2773,6 +2780,7 @@
           if (updateData.bankInfo !== undefined) ord.bank_info = updateData.bankInfo;
           if (updateData.iban !== undefined) ord.iban = updateData.iban;
           if (updateData.customerEmail !== undefined) ord.customer_email = updateData.customerEmail;
+          if (updateData.customerPec !== undefined) ord.customer_pec = updateData.customerPec;
           if (updateData.notes !== undefined) ord.notes = updateData.notes;
         }
         updateStats();
@@ -2912,6 +2920,7 @@
         const pivaOrCf = cust.vatNumber || cust.taxCode || ord.payload?.customerVat || 'N/D';
         const payment = ord.payment_method || ord.payload?.payment || cust.payment || 'Non specificato';
         const sdi = ord.sdi || ord.payload?.sdi || cust.sdi || '';
+        const pec = ord.customer_pec || ord.payload?.customerPec || cust.pec || '';
         const iban = ord.iban || ord.payload?.iban || cust.iban || '';
 
         $('detailOrderMeta').innerHTML = `
@@ -2933,7 +2942,7 @@
           <div class="order-info-item">
             <label>Pagamento & Dati Fiscali</label>
             <strong>💳 ${escapeHtml(payment)}</strong>
-            ${(sdi || iban) ? `<small style="color:var(--muted); display:block; margin-top:2px;">${sdi ? `SDI: ${escapeHtml(sdi)}` : ''} ${iban ? `· IBAN: ${escapeHtml(iban)}` : ''}</small>` : ''}
+            ${(sdi || pec || iban) ? `<small style="color:var(--muted); display:block; margin-top:2px;">${[sdi ? `SDI: ${escapeHtml(sdi)}` : '', pec ? `PEC: ${escapeHtml(pec)}` : '', iban ? `IBAN: ${escapeHtml(iban)}` : ''].filter(Boolean).join(' · ')}</small>` : ''}
           </div>
         `;
 
@@ -3337,6 +3346,7 @@
         const clientIban = ord.iban || ord.payload?.iban || cust.iban || '';
         const clientSdi = ord.sdi || ord.payload?.sdi || cust.sdi || '';
         const clientEmail = ord.customer_email || ord.payload?.customerEmail || cust.email || '';
+        const clientPec = ord.customer_pec || ord.payload?.customerPec || cust.pec || '';
         const orderNotes = ord.notes || ord.payload?.notes || '';
 
         // Items list (Quantities ONLY, NO PRICES as explicitly requested)
@@ -3403,6 +3413,7 @@
         const agentDisplay = ord.agent_name || ord.agent_code || '';
 
         const clientEmailHtml = clientEmail ? `<div style="font-size:9px; color:#1e293b; margin-top:2px;">✉️ ${escapeHtml(clientEmail)}</div>` : '';
+        const clientPecHtml = clientPec ? `<div style="font-size:9px; color:#0f172a; font-weight:600; margin-top:1px;">PEC: ${escapeHtml(clientPec)}</div>` : '';
 
         $('printableArea').innerHTML = `
           <div class="ddt-sheet">
@@ -3435,6 +3446,7 @@
                       <div>${clientAddress}</div>
                       <div>${clientCityZip}</div>
                       ${clientEmailHtml}
+                      ${clientPecHtml}
                     </div>
                   </div>
 
@@ -3482,8 +3494,11 @@
                     <div class="ddt-cell-val"><strong>${causale}</strong></div>
                   </td>
                   <td style="width: 32%;">
-                    <div class="ddt-cell-label">Codice Destinatario SDI</div>
-                    <div class="ddt-cell-val"><strong>${clientSdi || '0000000'}</strong></div>
+                    <div class="ddt-cell-label">Codice Destinatario SDI / PEC</div>
+                    <div class="ddt-cell-val">
+                      <strong>${clientSdi || '0000000'}</strong>
+                      ${clientPec ? `<div style="font-size:8.5px; font-weight:600; color:#1e293b; margin-top:1px; word-break:break-all;">PEC: ${escapeHtml(clientPec)}</div>` : ''}
+                    </div>
                   </td>
                   <td colspan="2">
                     <div class="ddt-cell-label">Banca Appoggio &amp; IBAN (Ri.Ba.)</div>

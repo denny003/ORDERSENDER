@@ -179,12 +179,12 @@
     /* Mobile CTA Grid */
     .actions-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 12px;
       margin-bottom: 8px;
     }
 
-    @media (max-width: 480px) {
+    @media (max-width: 720px) {
       .actions-grid {
         grid-template-columns: 1fr;
       }
@@ -216,6 +216,12 @@
       background: linear-gradient(135deg, #16835b 0%, #0e5b3f 100%);
       color: white;
       box-shadow: 0 6px 18px rgba(22, 131, 91, 0.25);
+    }
+
+    .cta-card.clients {
+      background: linear-gradient(135deg, #2b4c7e 0%, #0b2942 100%);
+      color: white;
+      box-shadow: 0 6px 18px rgba(11, 41, 66, 0.24);
     }
 
     .cta-icon {
@@ -705,6 +711,7 @@
         </div>
       </div>
       <div class="top-actions">
+        <a id="clientsTop" class="btn-top" href="/clienti.html">👥 Clienti</a>
         <a id="adminOrdersTop" class="btn-top hidden" href="/gestione-ordini.html">📦 Ordini & Magazzino</a>
         <a id="adminProdTop" class="btn-top hidden" href="/pianificazione-produzione.html">🏭 Produzione & Scorte</a>
         <a id="visitsTop" class="btn-top" href="/giro-visite.html">📅 Giro Visite</a>
@@ -756,6 +763,13 @@
             <div class="cta-info">
               <strong>Nuovo ordine</strong>
               <small>Crea ordine diretto di fornitura</small>
+            </div>
+          </a>
+          <a class="cta-card clients" href="/clienti.html">
+            <span class="cta-icon">👥</span>
+            <div class="cta-info">
+              <strong>Lista clienti</strong>
+              <small>Anagrafiche, PEC e ordini aperti</small>
             </div>
           </a>
         </div>

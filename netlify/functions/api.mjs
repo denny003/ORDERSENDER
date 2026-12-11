@@ -788,7 +788,8 @@ async function fetchCustomersData(customId, customTab, user = null) {
       const pvIdx = col('pv') >= 0 ? col('pv') : col('provincia');
       const phoneIdx = col('telefono');
       const mobileIdx = col('cellulare');
-      const emailIdx = col('e-mail') >= 0 ? col('e-mail') : col('email');
+      const emailIdx = header.findIndex(h => (h.includes('e-mail') || h.includes('email')) && !h.includes('pec'));
+      const pecIdx = col('pec') >= 0 ? col('pec') : col('posta elettronica certificata');
       const sdiIdx = col('sdi') >= 0 ? col('sdi') : (col('univoco') >= 0 ? col('univoco') : col('destinatario'));
       const ibanIdx = col('iban');
       const bankIdx = col('banca') >= 0 ? col('banca') : col('appoggio');
@@ -857,7 +858,8 @@ async function fetchCustomersData(customId, customTab, user = null) {
           province: String(r[pvIdx] || '').trim(),
           phone: String(r[phoneIdx] || '').trim(),
           mobile: String(r[mobileIdx] || '').trim(),
-          email: String(r[emailIdx] || '').trim(),
+          email: emailIdx >= 0 ? String(r[emailIdx] || '').trim() : '',
+          pec: pecIdx >= 0 ? String(r[pecIdx] || '').trim() : '',
           sdi: sdiIdx >= 0 ? String(r[sdiIdx] || '').trim() : '',
           iban: ibanIdx >= 0 ? String(r[ibanIdx] || '').trim() : '',
           bank: bankIdx >= 0 ? String(r[bankIdx] || '').trim() : '',
@@ -1534,7 +1536,8 @@ async function listDocs(tab, user, customId) {
         sdi: payloadObj?.ddt_info?.sdi || payloadObj?.sdi || '',
         iban: payloadObj?.ddt_info?.iban || payloadObj?.iban || '',
         bank_info: payloadObj?.ddt_info?.bankInfo || payloadObj?.bank || '',
-        customer_email: payloadObj?.ddt_info?.customerEmail || payloadObj?.customerEmail || ''
+        customer_email: payloadObj?.ddt_info?.customerEmail || payloadObj?.customerEmail || '',
+        customer_pec: payloadObj?.ddt_info?.customerPec || payloadObj?.customerPec || payloadObj?.pec || ''
       });
     }
 
@@ -1801,6 +1804,7 @@ async function createCustomer(body, user, customId) {
   const phone = String(body.phone || '').trim();
   const mobile = String(body.mobile || '').trim();
   const email = String(body.email || '').trim();
+  const pec = String(body.pec || body.customerPec || '').trim();
   const sdi = String(body.sdi || body.codiceSdi || body.codiceUnivoco || '').trim();
   const iban = String(body.iban || '').trim();
   const bank = String(body.bank || body.banca || '').trim();
@@ -1819,7 +1823,8 @@ async function createCustomer(body, user, customId) {
       return json(500, { error: `Impossibile accedere al foglio "${tab}"` });
     }
 
-    const header = rows[0].map(c => String(c || '').toLowerCase().trim());
+    const rawHeader = [...rows[0]];
+    const header = rawHeader.map(c => String(c || '').toLowerCase().trim());
     const col = patterns => {
       const pts = Array.isArray(patterns) ? patterns : [patterns];
       return header.findIndex(h => pts.some(p => h.includes(p)));
@@ -1840,7 +1845,8 @@ async function createCustomer(body, user, customId) {
     const faxIdx = col(['telefax', 'fax']);
     const mobileIdx = col(['cellulare', 'cell']);
     const netIdx = col(['internet', 'sito', 'web']);
-    const emailIdx = col(['e-mail', 'email']);
+    const emailIdx = header.findIndex(h => (h.includes('e-mail') || h.includes('email')) && !h.includes('pec'));
+    let pecIdx = col(['pec', 'posta elettronica certificata']);
     const sdiIdx = col(['sdi', 'univoco', 'destinatario']);
     const ibanIdx = col(['iban']);
     const bankIdx = col(['banca', 'appoggio']);
@@ -1858,12 +1864,14 @@ async function createCustomer(body, user, customId) {
     let headerChanged = false;
     const ensureCol = (currIdx, headerLabel) => {
       if (currIdx >= 0) return currIdx;
-      const newIdx = header.length;
-      header.push(headerLabel);
+      const newIdx = rawHeader.length;
+      rawHeader.push(headerLabel);
+      header.push(headerLabel.toLowerCase());
       headerChanged = true;
       return newIdx;
     };
 
+    if (pec) pecIdx = ensureCol(pecIdx, 'PEC');
     if (payment) payIdx = ensureCol(payIdx, 'condizioni pagamento');
     if (maxDiscount !== '') maxDiscIdx = ensureCol(maxDiscIdx, 'sconto max');
     if (discountTable) discTableIdx = ensureCol(discTableIdx, 'tabella sconti');
@@ -1874,8 +1882,8 @@ async function createCustomer(body, user, customId) {
     if (notes) notesIdx = ensureCol(notesIdx, 'note anagrafica');
 
     if (headerChanged) {
-      const lastHeaderCol = colToLetter(header.length - 1);
-      await updateRow(custSpreadsheetId, `'${tab}'!A1:${lastHeaderCol}1`, [header]).catch(() => { });
+      const lastHeaderCol = colToLetter(rawHeader.length - 1);
+      await updateRow(custSpreadsheetId, `'${tab}'!A1:${lastHeaderCol}1`, [rawHeader]).catch(() => { });
     }
 
     // Calcola il codice progressivo massimo
@@ -1917,6 +1925,7 @@ async function createCustomer(body, user, customId) {
     if (mobileIdx >= 0) newRow[mobileIdx] = mobile;
     if (netIdx >= 0) newRow[netIdx] = '';
     if (emailIdx >= 0) newRow[emailIdx] = email;
+    if (pecIdx >= 0 && pec) newRow[pecIdx] = pec;
     if (sdiIdx >= 0) newRow[sdiIdx] = sdi;
     if (ibanIdx >= 0) newRow[ibanIdx] = iban;
     if (bankIdx >= 0) newRow[bankIdx] = bank;
@@ -1969,6 +1978,7 @@ async function createCustomer(body, user, customId) {
       phone,
       mobile,
       email,
+      pec,
       sdi,
       iban,
       bank,
@@ -2007,7 +2017,8 @@ async function updateCustomer(body, user, customId) {
       return json(404, { error: 'Scheda clienti non accessibile o vuota' });
     }
 
-    const header = rows[0].map(c => String(c || '').toLowerCase().trim());
+    const rawHeader = [...rows[0]];
+    const header = rawHeader.map(c => String(c || '').toLowerCase().trim());
     const col = patterns => {
       const pts = Array.isArray(patterns) ? patterns : [patterns];
       return header.findIndex(h => pts.some(p => h.includes(p)));
@@ -2022,7 +2033,8 @@ async function updateCustomer(body, user, customId) {
     const pvIdx = col(['pv', 'prov']);
     const phoneIdx = col(['telefono', 'tel']);
     const mobileIdx = col(['cellulare', 'cell', 'mobile']);
-    const emailIdx = col(['e-mail', 'email']);
+    const emailIdx = header.findIndex(h => (h.includes('e-mail') || h.includes('email')) && !h.includes('pec'));
+    let pecIdx = col(['pec', 'posta elettronica certificata']);
     const sdiIdx = col(['sdi', 'univoco', 'destinatario']);
     const ibanIdx = col(['iban']);
     const bankIdx = col(['banca', 'appoggio']);
@@ -2060,12 +2072,14 @@ async function updateCustomer(body, user, customId) {
     let headerChanged = false;
     const ensureCol = (currIdx, headerLabel) => {
       if (currIdx >= 0) return currIdx;
-      const newIdx = header.length;
-      header.push(headerLabel);
+      const newIdx = rawHeader.length;
+      rawHeader.push(headerLabel);
+      header.push(headerLabel.toLowerCase());
       headerChanged = true;
       return newIdx;
     };
 
+    if (body.pec !== undefined || body.customerPec !== undefined) pecIdx = ensureCol(pecIdx, 'PEC');
     if (body.payment !== undefined) payIdx = ensureCol(payIdx, 'condizioni pagamento');
     if (body.maxDiscount !== undefined) maxDiscIdx = ensureCol(maxDiscIdx, 'sconto max');
     if (body.discountTable !== undefined) discTableIdx = ensureCol(discTableIdx, 'tabella sconti');
@@ -2076,12 +2090,12 @@ async function updateCustomer(body, user, customId) {
     if (body.notes !== undefined) notesIdx = ensureCol(notesIdx, 'note anagrafica');
 
     if (headerChanged) {
-      const lastHeaderCol = colToLetter(header.length - 1);
-      await updateRow(custSpreadsheetId, `'${tab}'!A1:${lastHeaderCol}1`, [header]).catch(() => { });
+      const lastHeaderCol = colToLetter(rawHeader.length - 1);
+      await updateRow(custSpreadsheetId, `'${tab}'!A1:${lastHeaderCol}1`, [rawHeader]).catch(() => { });
     }
 
     const row = [...rows[targetRowIdx]];
-    while (row.length < header.length) row.push('');
+    while (row.length < rawHeader.length) row.push('');
 
     if (body.name !== undefined && nameIdx >= 0) row[nameIdx] = String(body.name || '').trim();
     if (body.type !== undefined && typeIdx >= 0) row[typeIdx] = String(body.type || '').trim();
@@ -2092,6 +2106,9 @@ async function updateCustomer(body, user, customId) {
     if (body.phone !== undefined && phoneIdx >= 0) row[phoneIdx] = String(body.phone || '').trim();
     if (body.mobile !== undefined && mobileIdx >= 0) row[mobileIdx] = String(body.mobile || '').trim();
     if (body.email !== undefined && emailIdx >= 0) row[emailIdx] = String(body.email || '').trim();
+    if ((body.pec !== undefined || body.customerPec !== undefined) && pecIdx >= 0) {
+      row[pecIdx] = String(body.pec ?? body.customerPec ?? '').trim().toLowerCase();
+    }
     if (body.sdi !== undefined && sdiIdx >= 0) row[sdiIdx] = String(body.sdi || '').trim().toUpperCase();
     if (body.iban !== undefined && ibanIdx >= 0) row[ibanIdx] = String(body.iban || '').trim().replace(/\s+/g, '').toUpperCase();
     if (body.bank !== undefined && bankIdx >= 0) row[bankIdx] = String(body.bank || '').trim();
@@ -2144,6 +2161,7 @@ async function updateCustomer(body, user, customId) {
       phone: phoneIdx >= 0 ? String(row[phoneIdx] || '') : '',
       mobile: mobileIdx >= 0 ? String(row[mobileIdx] || '') : '',
       email: emailIdx >= 0 ? String(row[emailIdx] || '') : '',
+      pec: pecIdx >= 0 ? String(row[pecIdx] || '') : '',
       sdi: sdiIdx >= 0 ? String(row[sdiIdx] || '') : '',
       iban: ibanIdx >= 0 ? String(row[ibanIdx] || '') : '',
       bank: bankIdx >= 0 ? String(row[bankIdx] || '') : '',
@@ -2296,7 +2314,8 @@ async function updateOrderStatus(orderId, updateData, user) {
       sdi: updateData.sdi !== undefined ? updateData.sdi : payloadObj.ddt_info?.sdi,
       iban: updateData.iban !== undefined ? updateData.iban : payloadObj.ddt_info?.iban,
       bankInfo: updateData.bankInfo !== undefined ? updateData.bankInfo : payloadObj.ddt_info?.bankInfo,
-      customerEmail: updateData.customerEmail !== undefined ? updateData.customerEmail : payloadObj.ddt_info?.customerEmail
+      customerEmail: updateData.customerEmail !== undefined ? updateData.customerEmail : payloadObj.ddt_info?.customerEmail,
+      customerPec: updateData.customerPec !== undefined ? updateData.customerPec : payloadObj.ddt_info?.customerPec
     };
 
     while (existingRow.length <= payloadColIdx) existingRow.push('');
