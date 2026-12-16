@@ -1451,7 +1451,9 @@ async function listDocs(tab, user, customId) {
       const curr = currIdx >= 0 && r[currIdx] != null ? cleanCell(r[currIdx]) : 'EUR';
       const outcome = outcomeIdx >= 0 && r[outcomeIdx] != null ? cleanCell(r[outcomeIdx]) : '';
       const rawStatus = statusIdx >= 0 && r[statusIdx] != null ? cleanCell(r[statusIdx]) : '';
-      const status = outcome || rawStatus || 'Registrato';
+      const wfStatus = normalizeWorkflowStatus(outcome || rawStatus);
+      const isDraftDoc = wfStatus === 'bozza' || String(rawStatus || '').toLowerCase().trim() === 'draft' || String(outcome || '').toLowerCase().includes('bozza');
+      const status = isDraftDoc ? 'Bozza (non inviata)' : (outcome || rawStatus || 'Registrato');
       const version = verIdx >= 0 && r[verIdx] != null ? cleanCell(r[verIdx]) : '1';
       const notes = notesIdx >= 0 && r[notesIdx] != null ? cleanCell(r[notesIdx]) : '';
       const originOffer = origOfferIdx >= 0 && r[origOfferIdx] != null ? cleanCell(r[origOfferIdx]) : '';
@@ -1522,7 +1524,8 @@ async function listDocs(tab, user, customId) {
         shipping_date: shipDate,
         estimated_delivery: estDelivery,
         delivered_date: delivDate,
-        workflow_status: normalizeWorkflowStatus(outcome || rawStatus || status),
+        workflow_status: isDraftDoc ? 'bozza' : normalizeWorkflowStatus(outcome || rawStatus || status),
+        is_draft: isDraftDoc,
         ddt_info: payloadObj?.ddt_info || null,
         goods_appearance: payloadObj?.ddt_info?.goodsAppearance || '',
         packages_count: payloadObj?.ddt_info?.packagesCount || 1,
@@ -1591,6 +1594,10 @@ async function createDoc(tab, body, user, customId) {
   }
 
   const now = new Date().toISOString();
+  const isDraft = body.status === 'draft' || body.isDraft === true || String(body.status || '').toLowerCase() === 'bozza';
+  const docStatusVal = isDraft ? 'draft' : 'submitted';
+  const offerOutcomeVal = isDraft ? 'Bozza (non inviata)' : 'Da valutare';
+  const orderOutcomeVal = isDraft ? 'Bozza (non inviata)' : '';
   const agentCode = normalizeAgentId(user?.agentCode || body.agentCode || 'AG01');
   const agentName = user?.name || body.agentName || knownAgentNames[agentCode] || 'Agente';
   const customerId = String(body.customerId || '').trim();
@@ -1599,6 +1606,7 @@ async function createDoc(tab, body, user, customId) {
   if ((!payloadData.lines || !payloadData.lines.length) && Array.isArray(body.lines) && body.lines.length > 0) {
     payloadData.lines = body.lines;
   }
+  payloadData.isDraft = isDraft;
   const payloadStr = JSON.stringify(payloadData);
   const total = Number(body.total || body.amount || body.grandTotal || payloadData.total || 0);
 
@@ -1639,9 +1647,9 @@ async function createDoc(tab, body, user, customId) {
             customerName,
             total,
             'EUR',
-            'submitted',
+            docStatusVal,
             1.0,
-            'Da valutare',
+            offerOutcomeVal,
             '',
             '',
             'No',
@@ -1661,9 +1669,9 @@ async function createDoc(tab, body, user, customId) {
             customerName,
             total,
             'EUR',
-            'submitted',
+            docStatusVal,
             1.0,
-            '',
+            orderOutcomeVal,
             '',
             '',
             '',
@@ -1689,7 +1697,7 @@ async function createDoc(tab, body, user, customId) {
           customerName,
           total,
           'EUR',
-          'submitted',
+          docStatusVal,
           1,
           payloadStr
         ];
@@ -1707,25 +1715,44 @@ async function createDoc(tab, body, user, customId) {
         customerName,
         total,
         'EUR',
-        'submitted',
+        docStatusVal,
         1,
         payloadStr
       ];
     }
 
-    // Find the FIRST empty row directly under the header (e.g. Row 5)
-    const searchRows = await readRange(regId, `'${tab}'!A1:B1000`).catch(() => []);
+    // Check if an existing DRAFT row with the same ID or number already exists (upsert draft or promote draft -> submitted)
+    const searchRows = await readRange(regId, `'${tab}'!A1:O1000`).catch(() => []);
+    let existingDraftRow = -1;
+    let existingSubmittedAt = '';
     let nextRow = -1;
     const startIdx = headerIdx >= 0 ? headerIdx + 1 : 1;
     for (let i = startIdx; i < Math.max(searchRows.length, startIdx + 1); i++) {
-      const colA = String(searchRows[i]?.[0] || '').trim();
-      const colB = String(searchRows[i]?.[1] || '').trim();
+      const r = searchRows[i] || [];
+      const colA = String(r[0] || '').trim();
+      const colB = String(r[1] || '').trim();
       if (!colA && !colB) {
-        nextRow = i + 1; // 1-indexed row number in Google Sheets
-        break;
+        if (nextRow < 0) nextRow = i + 1;
+        continue;
+      }
+      if ((colA && colA === id) || (colB && colB === number)) {
+        const rowStatusCells = [r[10], r[11], r[12], r[13]].map(v => String(v || '').toLowerCase().trim());
+        const isExistingDraft = rowStatusCells.some(s => s === 'draft' || s.includes('bozza'));
+        if (isExistingDraft) {
+          existingDraftRow = i + 1;
+          existingSubmittedAt = String(tab === 'Ordini' ? (r[3] || '') : (r[2] || '')).trim();
+          break;
+        }
       }
     }
-    if (nextRow < 0) {
+    if (existingDraftRow > 0) {
+      nextRow = existingDraftRow;
+      if (existingSubmittedAt && isDraft) {
+        // Preserve original creation timestamp while updating updated_at
+        if (tab === 'Ordini' && row.length >= 5) row[3] = existingSubmittedAt;
+        else if (row.length >= 4) row[2] = existingSubmittedAt;
+      }
+    } else if (nextRow < 0) {
       nextRow = searchRows.length ? searchRows.length + 1 : 5;
     }
 
@@ -1735,10 +1762,95 @@ async function createDoc(tab, body, user, customId) {
       await append(regId, `'${tab}'!A:Z`, [row]);
     }
 
-    return json(201, { ok: true, id, number, rowNumber: nextRow, timestamp: now });
+    return json(existingDraftRow > 0 ? 200 : 201, {
+      ok: true,
+      id,
+      number,
+      status: docStatusVal,
+      isDraft,
+      updatedExistingDraft: existingDraftRow > 0,
+      rowNumber: nextRow,
+      timestamp: now
+    });
   } catch (err) {
     console.error(`Error saving ${tab} to Google Sheets:`, err);
     return json(500, { error: `Errore salvataggio su Google Sheets: ${err.message}` });
+  }
+}
+
+async function deleteDraft(body, user, customId) {
+  const regId = cleanEnvId(body?.spreadsheetId) || cleanEnvId(customId) || runtimeConfig.repository.spreadsheetId || OFFICIAL_SYSTEM_SPREADSHEETS.repository.spreadsheetId;
+  const docId = String(body?.id || '').trim();
+  const docNum = String(body?.number || body?.orderNumber || body?.offerNumber || '').trim();
+  if (!docId && !docNum) {
+    return json(400, { error: 'ID o numero pratica obbligatorio per eliminare la bozza' });
+  }
+
+  const isOrder = body?.documentType === 'order' || body?.type === 'Ordine' || docNum.toUpperCase().startsWith('ORD-');
+  const tab = isOrder
+    ? (runtimeConfig.repository.tabOrders || OFFICIAL_SYSTEM_SPREADSHEETS.repository.tabOrders || 'Ordini')
+    : (runtimeConfig.repository.tabOffers || OFFICIAL_SYSTEM_SPREADSHEETS.repository.tabOffers || 'Offerte');
+
+  try {
+    const rawRows = await readRange(regId, `'${tab}'!A1:O1000`);
+    if (!rawRows || !rawRows.length) {
+      return json(404, { error: 'Bozza non trovata nel registro' });
+    }
+
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(rawRows.length, 10); i++) {
+      const line = (rawRows[i] || []).map(c => String(c || '').toLowerCase().trim());
+      if (
+        line.includes('id') ||
+        line.includes('id record') ||
+        line.some(c => c.includes('numero documento') || c.includes('numero ordine') || c.includes('codice agente'))
+      ) {
+        headerIdx = i;
+        break;
+      }
+    }
+    const startIdx = headerIdx >= 0 ? headerIdx + 1 : 1;
+
+    let targetRowIdx = -1;
+    let targetRow = null;
+    for (let i = startIdx; i < rawRows.length; i++) {
+      const r = rawRows[i] || [];
+      const colA = String(r[0] || '').trim();
+      const colB = String(r[1] || '').trim();
+      if ((docId && colA === docId) || (docNum && colB === docNum)) {
+        targetRowIdx = i;
+        targetRow = r;
+        break;
+      }
+    }
+
+    if (targetRowIdx < 0 || !targetRow) {
+      return json(404, { error: `Bozza "${docNum || docId}" non trovata sul foglio` });
+    }
+
+    // Sicurezza: consenti eliminazione SOLO se la pratica è ancora in stato BOZZA
+    const rowStatusCells = [targetRow[10], targetRow[11], targetRow[12], targetRow[13]].map(v => String(v || '').toLowerCase().trim());
+    const isStillDraft = rowStatusCells.some(s => s === 'draft' || s.includes('bozza'));
+    if (!isStillDraft) {
+      return json(400, { error: 'Solo le bozze non ancora inviate possono essere eliminate. I documenti già inviati restano tracciati.' });
+    }
+
+    // Verifica proprietà agente (solo admin o l'agente proprietario possono eliminarla)
+    if (user?.role !== 'admin') {
+      const rowAgentRaw = String(isOrder ? (targetRow[5] || '') : (targetRow[4] || '')).trim();
+      const rowAgentNorm = normalizeAgentId(rowAgentRaw);
+      const userAgentNorm = normalizeAgentId(user?.agentCode || '');
+      if (rowAgentNorm && userAgentNorm && rowAgentNorm !== userAgentNorm) {
+        return json(403, { error: 'Non hai i permessi per eliminare una bozza di un altro agente' });
+      }
+    }
+
+    const sheetRowNum = targetRowIdx + 1;
+    await clearRange(regId, `'${tab}'!A${sheetRowNum}:Z${sheetRowNum}`);
+    return json(200, { ok: true, deleted: true, id: docId, number: docNum, rowNumber: sheetRowNum });
+  } catch (err) {
+    console.error('Error deleting draft from Google Sheets:', err);
+    return json(500, { error: `Errore eliminazione bozza: ${err.message}` });
   }
 }
 
@@ -2190,6 +2302,7 @@ async function updateCustomer(body, user, customId) {
 
 function normalizeWorkflowStatus(raw) {
   const str = String(raw || '').toLowerCase().trim();
+  if (str.includes('bozza') || str === 'draft') return 'bozza';
   if (str.includes('fattur') || str === 'invoiced') return 'fatturato';
   if (str.includes('spedit') || str === 'shipped' || str.includes('consegn')) return 'spedito';
   if (str.includes('magazzin') || str.includes('preparaz') || str === 'picking') return 'magazzino';
@@ -3588,6 +3701,7 @@ async function calculateProductionIntelligence(user, customProductsId, customRep
   let minOrderDateMs = nowMs;
 
   for (const ord of orders) {
+    if (ord.workflow_status === 'bozza' || ord.is_draft) continue;
     let orderDateMs = ord.submitted_at ? new Date(ord.submitted_at).getTime() : 0;
     if (!orderDateMs || isNaN(orderDateMs)) {
       orderDateMs = ord.updated_at ? new Date(ord.updated_at).getTime() : nowMs;
@@ -4124,6 +4238,12 @@ export default async (request, context) => {
     if (path === 'orders' && request.method === 'POST') {
       if (!user) return json(401, { error: 'Accesso non autorizzato' });
       return createDoc(runtimeConfig.repository.tabOrders || 'Ordini', await request.json(), user, url.searchParams.get('id') || undefined);
+    }
+
+    if (path === 'drafts/delete' && request.method === 'POST') {
+      if (!user) return json(401, { error: 'Accesso non autorizzato' });
+      const body = await request.json().catch(() => ({}));
+      return deleteDraft(body, user, url.searchParams.get('id') || undefined);
     }
 
     // Admin operational reset: clear test offers and test orders from Google Drive

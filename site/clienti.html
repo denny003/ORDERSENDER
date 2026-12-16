@@ -295,6 +295,14 @@
       color: #0369a1;
     }
 
+    .kpi-sub {
+      display: block;
+      font-size: .74rem;
+      font-weight: 650;
+      color: #b45309;
+      margin-top: 3px;
+    }
+
     /* List Card */
     .clients-card {
       background: var(--card-bg);
@@ -578,6 +586,12 @@
       border: 1px solid #b7e4c7;
     }
 
+    .orders-status-pill.draft {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
     .orders-status-pill.none {
       background: #f1f5f9;
       color: #64748b;
@@ -820,6 +834,7 @@
       font-weight: 700;
     }
 
+    .st-bozza { background: #fef3c7; color: #92400e; }
     .st-ricevuto { background: #fef3c7; color: #92400e; }
     .st-approvato { background: #e0f2fe; color: #0369a1; }
     .st-magazzino { background: #ede9fe; color: #6d28d9; }
@@ -902,14 +917,17 @@
         <div class="kpi-card">
           <span class="kpi-label">🏢 Clienti con ordini aperti</span>
           <div class="kpi-val" id="kpiClientsWithOpen">0</div>
+          <span class="kpi-sub hidden" id="kpiClientsDraftSub"></span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">📦 Ordini aperti totali</span>
           <div class="kpi-val" id="kpiOpenOrdersCount">0</div>
+          <span class="kpi-sub hidden" id="kpiDraftsCountSub"></span>
         </div>
         <div class="kpi-card highlight">
           <span class="kpi-label">💶 Valore ordini aperti</span>
           <div class="kpi-val" id="kpiOpenOrdersValue">€ 0,00</div>
+          <span class="kpi-sub hidden" id="kpiDraftsValueSub"></span>
         </div>
       </div>
     </section>
@@ -924,6 +942,7 @@
         <div class="tabs-group">
           <button type="button" class="tab-btn active" data-filter="all" id="tabAll">Tutti</button>
           <button type="button" class="tab-btn" data-filter="open" id="tabOpen">Con ordini aperti</button>
+          <button type="button" class="tab-btn" data-filter="drafts" id="tabDrafts">📝 Con bozze</button>
           <button type="button" class="tab-btn" data-filter="no-pec" id="tabNoPec">Senza PEC</button>
         </div>
       </div>
@@ -1223,6 +1242,7 @@
     let currentUser = null;
     let allCustomers = [];
     let allOrders = [];
+    let allOffers = [];
     let currentFilter = 'all';
 
     function esc(v) {
@@ -1297,7 +1317,16 @@
         .trim();
     }
 
+    function isDocDraft(doc) {
+      if (!doc) return false;
+      const wf = String(doc.workflow_status || '').toLowerCase().trim();
+      const raw = String(doc.raw_status || '').toLowerCase().trim();
+      const st = String(doc.outcome || doc.status || '').toLowerCase().trim();
+      return Boolean(doc.is_draft || wf === 'bozza' || raw === 'draft' || st.includes('bozza'));
+    }
+
     function isOrderOpen(ord) {
+      if (isDocDraft(ord)) return false;
       const wf = String(ord.workflow_status || '').toLowerCase().trim();
       const raw = String(ord.outcome || ord.status || '').toLowerCase().trim();
       if (wf === 'fatturato' || wf === 'respinto') return false;
@@ -1307,6 +1336,7 @@
 
     function workflowLabel(wf) {
       const map = {
+        bozza: 'Bozza (non inviata)',
         ricevuto: 'Ricevuto',
         approvato: 'In lavorazione',
         magazzino: 'In magazzino',
@@ -1317,24 +1347,34 @@
       return map[wf] || 'Aperto';
     }
 
+    function matchesCustomer(doc, cId, cCode, cName) {
+      const oId = normId(doc.customer_id);
+      const oName = normName(doc.customer_name || doc.customerName);
+      if (oId && ((cId && oId === cId) || (cCode && oId === cCode))) return true;
+      if (cName && oName && oName === cName) return true;
+      return false;
+    }
+
     function getCustomerOrders(customer) {
       const cId = normId(customer.id);
       const cCode = normId(customer.code);
       const cName = normName(customer.name);
 
-      const matched = allOrders.filter(ord => {
-        const oId = normId(ord.customer_id);
-        const oName = normName(ord.customer_name || ord.customerName);
-        if (oId && ((cId && oId === cId) || (cCode && oId === cCode))) return true;
-        if (cName && oName && oName === cName) return true;
-        return false;
-      });
+      const matchedOrders = allOrders.filter(ord => matchesCustomer(ord, cId, cCode, cName));
+      const matchedDraftOffers = allOffers.filter(off => isDocDraft(off) && matchesCustomer(off, cId, cCode, cName));
 
-      const openOrders = matched.filter(isOrderOpen);
-      const closedOrders = matched.filter(o => !isOrderOpen(o));
+      const openOrders = matchedOrders.filter(isOrderOpen);
+      const draftOrders = matchedOrders.filter(isDocDraft);
+      const closedOrders = matchedOrders.filter(o => !isOrderOpen(o) && !isDocDraft(o));
       const openValue = openOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
 
-      return { all: matched, openOrders, closedOrders, openValue };
+      const allDrafts = [
+        ...draftOrders.map(d => ({ ...d, _docType: 'order', _label: 'Ordine' })),
+        ...matchedDraftOffers.map(d => ({ ...d, _docType: 'offer', _label: 'Offerta' }))
+      ];
+      const draftsValue = allDrafts.reduce((sum, d) => sum + (Number(d.total) || 0), 0);
+
+      return { all: matchedOrders, openOrders, draftOrders, draftOffers: matchedDraftOffers, allDrafts, closedOrders, openValue, draftsValue };
     }
 
     function enrichedCustomers() {
@@ -1346,8 +1386,11 @@
 
     function renderKpis(list) {
       let clientsWithOpen = 0;
+      let clientsWithDrafts = 0;
       let openOrdersCount = 0;
       let openOrdersValue = 0;
+      let totalDraftsCount = 0;
+      let totalDraftsValue = 0;
       let missingPecCount = 0;
 
       for (const c of list) {
@@ -1357,6 +1400,11 @@
           openOrdersCount += c._orders.openOrders.length;
           openOrdersValue += c._orders.openValue;
         }
+        if (c._orders.allDrafts.length > 0) {
+          clientsWithDrafts++;
+          totalDraftsCount += c._orders.allDrafts.length;
+          totalDraftsValue += c._orders.draftsValue;
+        }
       }
 
       $('kpiTotalClients').textContent = list.length;
@@ -1364,8 +1412,25 @@
       $('kpiOpenOrdersCount').textContent = openOrdersCount;
       $('kpiOpenOrdersValue').textContent = formatEuro(openOrdersValue);
 
+      if (clientsWithDrafts > 0) {
+        $('kpiClientsDraftSub').textContent = `📝 ${clientsWithDrafts} con bozze salvate`;
+        $('kpiClientsDraftSub').classList.remove('hidden');
+      } else {
+        $('kpiClientsDraftSub').classList.add('hidden');
+      }
+      if (totalDraftsCount > 0) {
+        $('kpiDraftsCountSub').textContent = `📝 + ${totalDraftsCount} ${totalDraftsCount === 1 ? 'bozza salvata' : 'bozze salvate'}`;
+        $('kpiDraftsCountSub').classList.remove('hidden');
+        $('kpiDraftsValueSub').textContent = `📝 + ${formatEuro(totalDraftsValue)} in bozze`;
+        $('kpiDraftsValueSub').classList.remove('hidden');
+      } else {
+        $('kpiDraftsCountSub').classList.add('hidden');
+        $('kpiDraftsValueSub').classList.add('hidden');
+      }
+
       $('tabAll').textContent = `Tutti (${list.length})`;
       $('tabOpen').textContent = `Con ordini aperti (${clientsWithOpen})`;
+      $('tabDrafts').textContent = `📝 Con bozze (${clientsWithDrafts})`;
       $('tabNoPec').textContent = `Senza PEC (${missingPecCount})`;
     }
 
@@ -1378,6 +1443,7 @@
 
       let filtered = list.filter(c => {
         if (currentFilter === 'open' && c._orders.openOrders.length === 0) return false;
+        if (currentFilter === 'drafts' && c._orders.allDrafts.length === 0) return false;
         if (currentFilter === 'no-pec' && String(c.pec || '').trim() !== '') return false;
         if (!q) return true;
         const haystack = [
@@ -1403,9 +1469,12 @@
       const sortMode = $('sortSelect').value;
       filtered.sort((a, b) => {
         if (sortMode === 'open-first') {
-          const diffCount = (b._orders.openOrders.length > 0 ? 1 : 0) - (a._orders.openOrders.length > 0 ? 1 : 0);
-          if (diffCount !== 0) return diffCount;
-          if (b._orders.openValue !== a._orders.openValue) return b._orders.openValue - a._orders.openValue;
+          const aHas = (a._orders.openOrders.length > 0 || a._orders.allDrafts.length > 0) ? 1 : 0;
+          const bHas = (b._orders.openOrders.length > 0 || b._orders.allDrafts.length > 0) ? 1 : 0;
+          if (bHas !== aHas) return bHas - aHas;
+          const aTot = a._orders.openValue + a._orders.draftsValue;
+          const bTot = b._orders.openValue + b._orders.draftsValue;
+          if (bTot !== aTot) return bTot - aTot;
           return String(a.name || '').localeCompare(String(b.name || ''), 'it');
         }
         if (sortMode === 'code-asc') {
@@ -1432,6 +1501,8 @@
       $('clientsList').innerHTML = filtered.map(c => {
         const openCount = c._orders.openOrders.length;
         const openVal = c._orders.openValue;
+        const draftsCount = c._orders.allDrafts.length;
+        const draftsVal = c._orders.draftsValue;
         const closedCount = c._orders.closedOrders.length;
         const locationStr = [c.address, [c.postalCode, c.city, c.province ? `(${c.province})` : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
         const contactStr = [c.phone, c.mobile, c.email].filter(Boolean).join(' · ');
@@ -1444,7 +1515,7 @@
         const statusSummary = Object.entries(statusBreakdown).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(' · ');
 
         return `
-          <div class="client-row ${openCount > 0 ? 'has-open-orders' : ''}" data-client-id="${esc(c.id || c.code)}">
+          <div class="client-row ${(openCount > 0 || draftsCount > 0) ? 'has-open-orders' : ''}" data-client-id="${esc(c.id || c.code)}">
             <div class="client-main">
               <div class="client-title-line">
                 <span class="client-name">${esc(c.name || 'Cliente senza nome')}</span>
@@ -1469,11 +1540,17 @@
                 <span class="orders-status-pill open">📦 ${openCount} ${openCount === 1 ? 'ordine aperto' : 'ordini aperti'}</span>
                 <div class="orders-value">${formatEuro(openVal)}</div>
                 <div class="orders-meta-note">${esc(statusSummary)}</div>
-              ` : `
+              ` : ''}
+              ${draftsCount > 0 ? `
+                <span class="orders-status-pill draft">📝 ${draftsCount} ${draftsCount === 1 ? 'bozza salvata' : 'bozze salvate'}</span>
+                <div class="orders-value" style="color:#b45309; ${openCount > 0 ? 'font-size:.96rem;' : ''}">${formatEuro(draftsVal)}</div>
+                <div class="orders-meta-note">Non ancora inviat${draftsCount === 1 ? 'a' : 'e'} in azienda</div>
+              ` : ''}
+              ${openCount === 0 && draftsCount === 0 ? `
                 <span class="orders-status-pill none">Nessun ordine aperto</span>
                 <div class="orders-value zero">€ 0,00</div>
                 ${closedCount > 0 ? `<div class="orders-meta-note">Storico evasi: ${closedCount}</div>` : ''}
-              `}
+              ` : ''}
               <span class="open-card-cta">Apri scheda anagrafica ›</span>
             </div>
           </div>
@@ -1499,29 +1576,43 @@
       $('btnNewOfferForClient').href = `/offerta?new=1&type=offer&${clientQuery}`;
       $('btnNewOrderForClient').href = `/offerta?new=1&type=order&${clientQuery}`;
 
-      if (ordInfo.openOrders.length > 0) {
-        $('cardOrdersSummaryTitle').textContent = `📦 Ordini aperti: ${ordInfo.openOrders.length} · Valore: ${formatEuro(ordInfo.openValue)}`;
+      const combinedOpenAndDrafts = [
+        ...ordInfo.allDrafts.map(d => ({ ...d, _isDraftRow: true })),
+        ...ordInfo.openOrders.map(o => ({ ...o, _isDraftRow: false, _docType: 'order', _label: 'Ordine' }))
+      ];
+
+      if (combinedOpenAndDrafts.length > 0) {
+        const parts = [];
+        if (ordInfo.openOrders.length > 0) parts.push(`📦 Ordini aperti: ${ordInfo.openOrders.length} (${formatEuro(ordInfo.openValue)})`);
+        if (ordInfo.allDrafts.length > 0) parts.push(`📝 Bozze salvate: ${ordInfo.allDrafts.length} (${formatEuro(ordInfo.draftsValue)})`);
+        $('cardOrdersSummaryTitle').textContent = parts.join(' · ');
         $('cardOrdersSummarySub').textContent = ordInfo.closedOrders.length
           ? `Inclusi nello storico anche ${ordInfo.closedOrders.length} ordini chiusi/fatturati.`
-          : 'Ordini attualmente in corso per questo cliente.';
+          : 'Ordini aperti e bozze salvate non ancora inviate per questo cliente.';
         $('cardOrdersTableWrap').innerHTML = `
           <div style="overflow-x:auto;">
             <table class="order-mini-table">
               <thead>
                 <tr>
-                  <th>Numero Ordine</th>
+                  <th>Pratica</th>
                   <th>Data</th>
                   <th>Stato</th>
                   <th style="text-align:right;">Importo</th>
+                  <th style="text-align:right;">Azione</th>
                 </tr>
               </thead>
               <tbody>
-                ${ordInfo.openOrders.map(o => `
+                ${combinedOpenAndDrafts.map(o => `
                   <tr>
-                    <td><strong>${esc(o.number || o.id)}</strong>${o.ddt_number ? `<br><small style="color:#64748b;">DDT: ${esc(o.ddt_number)}</small>` : ''}</td>
-                    <td>${formatDate(o.submitted_at)}</td>
-                    <td><span class="status-tag st-${esc(o.workflow_status || 'ricevuto')}">${esc(workflowLabel(o.workflow_status))}</span></td>
+                    <td><strong>${esc(o.number || o.id)}</strong> <small style="color:#64748b;">(${esc(o._label)})</small>${o.ddt_number ? `<br><small style="color:#64748b;">DDT: ${esc(o.ddt_number)}</small>` : ''}</td>
+                    <td>${formatDate(o.updated_at || o.submitted_at)}</td>
+                    <td><span class="status-tag st-${esc(o._isDraftRow ? 'bozza' : (o.workflow_status || 'ricevuto'))}">${esc(o._isDraftRow ? '📝 Bozza' : workflowLabel(o.workflow_status))}</span></td>
                     <td style="text-align:right; font-weight:750; color:var(--navy);">${formatEuro(o.total)}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      ${o._isDraftRow
+                        ? `<a class="btn-sub" style="padding:3px 8px; font-size:.74rem; background:#fffbeb; border-color:#fcd34d; color:#92400e;" href="/offerta?type=${esc(o._docType)}&draft=${encodeURIComponent(o.number || o.id)}">✏️ Riprendi</a> <button type="button" class="btn-sub" style="padding:3px 7px; font-size:.74rem; background:#fef2f2; border-color:#fecaca; color:#b91c1c;" onclick="deleteClientDraft('${esc(o.number || o.id)}','${esc(o.id || '')}','${esc(o._docType)}','${esc(c.id || c.code)}')">🗑️</button>`
+                        : `<a class="btn-sub" style="padding:3px 8px; font-size:.74rem;" href="/">Apri</a>`}
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1531,8 +1622,8 @@
       } else {
         $('cardOrdersSummaryTitle').textContent = '📦 Ordini aperti: 0 (€ 0,00)';
         $('cardOrdersSummarySub').textContent = ordInfo.closedOrders.length
-          ? `Nessun ordine aperto. Storico ordini chiusi/evasi: ${ordInfo.closedOrders.length}.`
-          : 'Nessun ordine registrato per questo cliente.';
+          ? `Nessun ordine aperto o bozza. Storico ordini chiusi/evasi: ${ordInfo.closedOrders.length}.`
+          : 'Nessun ordine o bozza registrati per questo cliente.';
         $('cardOrdersTableWrap').innerHTML = '';
       }
 
@@ -1562,6 +1653,36 @@
 
       $('customerCardDialog').showModal();
     }
+
+    window.deleteClientDraft = async function (docNum, docId, docType, clientId) {
+      if (!confirm(`Vuoi eliminare definitivamente la bozza ${docNum}?`)) return;
+      try {
+        const repoId = window.companyConfig?.repository?.spreadsheetId || '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
+        await api('drafts/delete', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: docId,
+            number: docNum,
+            documentType: docType,
+            spreadsheetId: repoId
+          })
+        }).catch(err => {
+          if (!String(err.message || '').includes('non trovata')) throw err;
+        });
+        try {
+          const ld = JSON.parse(localStorage.getItem('oa_local_drafts') || '[]');
+          localStorage.setItem('oa_local_drafts', JSON.stringify(ld.filter(x => x.number !== docNum && x.id !== docId)));
+        } catch { }
+        allOrders = allOrders.filter(o => o.number !== docNum && o.id !== docId);
+        allOffers = allOffers.filter(o => o.number !== docNum && o.id !== docId);
+        localStorage.removeItem('oa_cached_practices');
+        renderList();
+        openCustomerCard(clientId);
+        toast(`Bozza ${docNum} eliminata`);
+      } catch (err) {
+        alert(`Errore eliminazione bozza: ${err.message}`);
+      }
+    };
 
     $('customerCardForm').onsubmit = async e => {
       e.preventDefault();
@@ -1746,13 +1867,31 @@
         const custTab = window.companyConfig?.customers?.tab || 'clienti';
         const repoId = window.companyConfig?.repository?.spreadsheetId || '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
 
-        const [custRes, ordRes] = await Promise.all([
+        const [custRes, ordRes, offRes] = await Promise.all([
           api(`customers?id=${encodeURIComponent(custId)}&tab=${encodeURIComponent(custTab)}`),
-          api(`orders?id=${encodeURIComponent(repoId)}`)
+          api(`orders?id=${encodeURIComponent(repoId)}`),
+          api(`offers?id=${encodeURIComponent(repoId)}`).catch(() => ({ offers: [] }))
         ]);
 
         allCustomers = custRes.customers || [];
         allOrders = ordRes.orders || [];
+        allOffers = offRes.offers || [];
+
+        // Merge any local unsynced drafts so nothing saved on this device is missed
+        try {
+          const localDrafts = JSON.parse(localStorage.getItem('oa_local_drafts') || '[]');
+          const existingOrderNums = new Set(allOrders.map(o => String(o.number || o.id || '')));
+          const existingOfferNums = new Set(allOffers.map(o => String(o.number || o.id || '')));
+          for (const ld of (Array.isArray(localDrafts) ? localDrafts : [])) {
+            const key = String(ld.number || ld.id || '');
+            if (!key) continue;
+            if (ld.documentType === 'order' || ld.type === 'Ordine') {
+              if (!existingOrderNums.has(key)) allOrders.push(ld);
+            } else {
+              if (!existingOfferNums.has(key)) allOffers.push(ld);
+            }
+          }
+        } catch { }
 
         localStorage.setItem('oa_cached_customers', JSON.stringify(allCustomers));
         localStorage.setItem('oa_cached_orders_clients', JSON.stringify(allOrders));

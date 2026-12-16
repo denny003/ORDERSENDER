@@ -471,6 +471,17 @@
       color: var(--green-text);
     }
 
+    .practice-item.is-draft {
+      border-left: 4px solid #f59e0b;
+      background: #fffdf7;
+    }
+
+    .status-draft {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
     .status-amber {
       background: var(--amber-bg);
       color: var(--amber-text);
@@ -801,6 +812,7 @@
           </h2>
           <div class="tabs-group">
             <button class="tab-btn active" data-filter="all">Tutte</button>
+            <button class="tab-btn" data-filter="draft" id="draftTabBtn">📝 Bozze</button>
             <button class="tab-btn" data-filter="offer">Offerte</button>
             <button class="tab-btn" data-filter="order">Ordini</button>
           </div>
@@ -895,17 +907,29 @@
       return n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
     }
 
-    function getStatusClass(st) {
+    function isDraftPractice(item) {
+      if (!item) return false;
+      const wf = String(item.workflow_status || '').toLowerCase().trim();
+      const raw = String(item.raw_status || '').toLowerCase().trim();
+      const st = String(item.status || item.outcome || '').toLowerCase().trim();
+      return Boolean(item.is_draft || wf === 'bozza' || raw === 'draft' || st.includes('bozza'));
+    }
+
+    function getStatusClass(st, item) {
+      if (isDraftPractice(item)) return 'status-draft';
       const s = String(st || '').toLowerCase();
+      if (s.includes('bozza') || s === 'draft') return 'status-draft';
       if (s.includes('accett') || s.includes('approv') || s === 'approved') return 'status-green';
       if (s.includes('resp') || s.includes('reject') || s === 'rejected') return 'status-red';
       if (s.includes('modific')) return 'status-purple';
       return 'status-amber';
     }
 
-    function getStatusLabel(st) {
+    function getStatusLabel(st, item) {
+      if (isDraftPractice(item)) return '📝 Bozza (non inviata)';
       const s = String(st || '').trim();
       if (!s || s === 'submitted') return 'Da valutare';
+      if (s === 'draft') return '📝 Bozza (non inviata)';
       if (s === 'approved') return 'Accettato';
       if (s === 'rejected') return 'Respinto';
       return s;
@@ -915,7 +939,13 @@
       const query = $('searchInput').value.trim().toLowerCase();
       $('clearSearch').classList.toggle('hidden', !query);
 
+      const totalDrafts = allPractices.filter(isDraftPractice).length;
+      if ($('draftTabBtn')) {
+        $('draftTabBtn').textContent = totalDrafts > 0 ? `📝 Bozze (${totalDrafts})` : '📝 Bozze';
+      }
+
       let filtered = allPractices.filter(item => {
+        if (currentFilter === 'draft' && !isDraftPractice(item)) return false;
         if (currentFilter === 'offer' && item.type !== 'Offerta') return false;
         if (currentFilter === 'order' && item.type !== 'Ordine') return false;
         if (!query) return true;
@@ -927,6 +957,7 @@
           item.agent_name,
           item.agent_code,
           item.status,
+          isDraftPractice(item) ? 'bozza salvata non inviata' : '',
           item.type
         ].filter(Boolean).join(' ').toLowerCase();
         return searchCorpus.includes(query);
@@ -958,16 +989,18 @@
 
       $('rows').innerHTML = filtered.map((x, idx) => {
         const isOffer = x.type === 'Offerta';
+        const isDraft = isDraftPractice(x);
         const docNum = x.number || (isOffer ? 'Offerta senza n°' : 'Ordine senza n°');
         const custName = x.customer_name || x.customerName || 'Cliente non specificato';
         const agInfo = x.agent_name ? (x.agent_code ? `${x.agent_name} (${x.agent_code})` : x.agent_name) : '';
-        const stLabel = getStatusLabel(x.status);
-        const stClass = getStatusClass(stLabel);
-        const dateStr = formatDate(x.submitted_at || x.updated_at);
+        const stLabel = getStatusLabel(x.status, x);
+        const stClass = getStatusClass(stLabel, x);
+        const dateStr = formatDate(x.updated_at || x.submitted_at);
         const totalStr = formatEuro(x.total);
+        const canReviseOrder = !isOffer && !isDraft && x.workflow_status !== 'spedito' && x.workflow_status !== 'fatturato' && x.workflow_status !== 'respinto';
 
         return `
-          <div class="practice-item" data-index="${idx}">
+          <div class="practice-item ${isDraft ? 'is-draft' : ''}" data-index="${idx}">
             <div class="item-top">
               <div class="item-doc-info">
                 <span class="doc-pill ${isOffer ? 'offer' : 'order'}">${isOffer ? '🏷️ OFFERTA' : '📦 ORDINE'}</span>
@@ -978,16 +1011,29 @@
 
             <div class="item-customer">${custName}</div>
 
-            ${isOffer ? `
-            <div style="display:flex; gap:6px; margin: 8px 0 4px;">
-              <button type="button" class="btn-sub" style="padding:4px 8px; font-size:.76rem; background:#ecfdf5; border-color:#a7f3d0; color:#065f46;" onclick="event.stopPropagation(); convertOfferToOrder('${docNum}')">⚡ Trasforma in Ordine</button>
-              <button type="button" class="btn-sub" style="padding:4px 8px; font-size:.76rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="event.stopPropagation(); openOfferInEditor('${docNum}', true)">✏️ Riapri & Modifica</button>
+            ${isDraft ? `
+            <div style="display:flex; gap:6px; margin: 8px 0 4px; flex-wrap:wrap;">
+              <button type="button" class="btn-sub" style="padding:4px 9px; font-size:.76rem; background:#fffbeb; border-color:#fcd34d; color:#92400e;" onclick="event.stopPropagation(); openOfferInEditor('${docNum}', false, true)">✏️ Riprendi & Modifica Bozza</button>
+              <button type="button" class="btn-sub" style="padding:4px 9px; font-size:.76rem; background:#ecfdf5; border-color:#a7f3d0; color:#065f46;" onclick="event.stopPropagation(); sendSavedDraft('${docNum}')">🚀 Invia in azienda</button>
+              <button type="button" class="btn-sub" style="padding:4px 9px; font-size:.76rem; background:#fef2f2; border-color:#fecaca; color:#b91c1c;" onclick="event.stopPropagation(); deleteSavedDraft('${docNum}')">🗑️ Elimina bozza</button>
             </div>
-            ` : (x.ddt_number || x.carrier || x.shipping_date || x.workflow_status ? `
+            ` : isOffer ? `
+            <div style="display:flex; gap:6px; margin: 8px 0 4px; flex-wrap:wrap;">
+              <button type="button" class="btn-sub" style="padding:4px 8px; font-size:.76rem; background:#ecfdf5; border-color:#a7f3d0; color:#065f46;" onclick="event.stopPropagation(); convertOfferToOrder('${docNum}')">⚡ Trasforma in Ordine</button>
+              <button type="button" class="btn-sub" style="padding:4px 8px; font-size:.76rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="event.stopPropagation(); openOfferInEditor('${docNum}', true, false)">✏️ Riapri & Modifica</button>
+            </div>
+            ` : `
+            ${(x.ddt_number || x.carrier || x.shipping_date || x.workflow_status) ? `
             <div style="font-size:.78rem; background:#f0fdf4; color:#166534; padding:4px 8px; border-radius:6px; margin: 6px 0;">
               🚚 <strong>${x.workflow_status === 'spedito' ? 'Spedito' : x.workflow_status === 'fatturato' ? 'Fatturato' : x.workflow_status === 'magazzino' ? 'In magazzino' : 'In lavorazione'}</strong> ${x.carrier ? `con ${x.carrier}` : ''} ${x.ddt_number ? `· DDT: ${x.ddt_number}` : ''} ${x.tracking_number ? `· Track: ${x.tracking_number}` : ''}
             </div>
-            ` : '')}
+            ` : ''}
+            ${canReviseOrder ? `
+            <div style="display:flex; gap:6px; margin: 4px 0;">
+              <button type="button" class="btn-sub" style="padding:4px 8px; font-size:.76rem; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;" onclick="event.stopPropagation(); openOfferInEditor('${docNum}', true, false)">✏️ Nuova Revisione Ordine</button>
+            </div>
+            ` : ''}
+            `}
 
             <div class="item-bottom">
               <div class="item-meta">
@@ -996,7 +1042,7 @@
               </div>
               <div class="item-total-group">
                 <span class="item-total">${totalStr}</span>
-                <small class="item-storage-note">☁️ Registrato su Sheets</small>
+                <small class="item-storage-note">${isDraft ? (x._localOnly ? '📱 Bozza locale (non inviata)' : '📝 Bozza su Cloud (non inviata)') : '☁️ Registrato su Sheets'}</small>
               </div>
             </div>
           </div>
@@ -1044,7 +1090,7 @@
         </div>
         <div class="detail-row">
           <span>Stato / Esito azienda</span>
-          <strong class="status-pill ${getStatusClass(getStatusLabel(item.status))}">${getStatusLabel(item.status)}</strong>
+          <strong class="status-pill ${getStatusClass(getStatusLabel(item.status, item), item)}">${getStatusLabel(item.status, item)}</strong>
         </div>
         <div class="detail-row">
           <span>Data invio</span>
@@ -1114,50 +1160,81 @@
       `;
 
       // Set link for new practice with customer
+      const isDraft = isDraftPractice(item);
       $('modalNewFromCustomer').href = `/offerta?new=1&type=${isOffer ? 'offer' : 'order'}`;
       let openBtn = $('modalOpenEditor');
-      if (isOffer) {
-        if (!openBtn) {
-          openBtn = document.createElement('button');
-          openBtn.id = 'modalOpenEditor';
-          openBtn.className = 'btn-sub';
-          openBtn.style.cssText = 'background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;';
-          openBtn.textContent = '✏️ Riapri offerta per modificare o inviare';
-          $('modalActions').insertBefore(openBtn, $('modalCloseBtn'));
-        }
-        openBtn.onclick = () => openOfferInEditor(item.number || item.id, true);
+      if (!openBtn) {
+        openBtn = document.createElement('button');
+        openBtn.id = 'modalOpenEditor';
+        openBtn.className = 'btn-sub';
+        $('modalActions').insertBefore(openBtn, $('modalCloseBtn'));
+      }
+      if (isDraft) {
+        openBtn.style.cssText = 'background:#fffbeb; border-color:#fcd34d; color:#92400e;';
+        openBtn.textContent = '✏️ Riprendi & Modifica Bozza';
+        openBtn.onclick = () => openOfferInEditor(item.number || item.id, false, true);
         openBtn.style.display = '';
-      } else if (openBtn) {
+      } else if (isOffer || (item.workflow_status !== 'spedito' && item.workflow_status !== 'fatturato' && item.workflow_status !== 'respinto')) {
+        openBtn.style.cssText = 'background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;';
+        openBtn.textContent = isOffer ? '✏️ Riapri offerta per modificare o inviare' : '✏️ Nuova revisione ordine';
+        openBtn.onclick = () => openOfferInEditor(item.number || item.id, true, false);
+        openBtn.style.display = '';
+      } else {
         openBtn.style.display = 'none';
+      }
+      let delDraftBtn = $('modalDeleteDraft');
+      if (isDraft) {
+        if (!delDraftBtn) {
+          delDraftBtn = document.createElement('button');
+          delDraftBtn.id = 'modalDeleteDraft';
+          delDraftBtn.className = 'btn-sub';
+          delDraftBtn.style.cssText = 'background:#fef2f2; border-color:#fecaca; color:#b91c1c;';
+          delDraftBtn.textContent = '🗑️ Elimina bozza';
+          $('modalActions').insertBefore(delDraftBtn, $('modalCloseBtn'));
+        }
+        delDraftBtn.onclick = () => {
+          $('detailModal').close();
+          deleteSavedDraft(item.number || item.id);
+        };
+        delDraftBtn.style.display = '';
+      } else if (delDraftBtn) {
+        delDraftBtn.style.display = 'none';
       }
       $('detailModal').showModal();
     }
 
-    function openOfferInEditor(offerNumber, asRevision = true) {
-      const offer = allPractices.find(p => p.number === offerNumber || p.id === offerNumber);
-      if (!offer) {
-        alert(`Offerta ${offerNumber} non trovata nel registro`);
+    function openOfferInEditor(docNumber, asRevision = true, isDraft = false) {
+      const doc = allPractices.find(p => p.number === docNumber || p.id === docNumber);
+      if (!doc) {
+        alert(`Pratica ${docNumber} non trovata nel registro`);
         return;
       }
 
-      let lines = offer.payload?.lines || [];
+      const isOrder = doc.type === 'Ordine' || doc.documentType === 'order' || String(doc.number || '').toUpperCase().startsWith('ORD-');
+      const docTypeParam = isOrder ? 'order' : 'offer';
+      const draftMode = isDraft || isDraftPractice(doc);
+
+      let lines = doc.payload?.lines || doc.lines || [];
       if (!lines.length) {
         try {
-          const loc = JSON.parse(localStorage.getItem(`submission-${offerNumber}`) || '{}');
+          const loc = JSON.parse(localStorage.getItem(`submission-${docNumber}`) || '{}');
           lines = loc.payload?.lines || [];
         } catch { }
       }
 
       const offerState = {
-        originOfferNumber: offer.number,
-        customer: offer.customer_id || '',
-        customerName: offer.customer_name || offer.customerName || '',
-        notes: offer.payload?.notes || (typeof offer.notes === 'string' && !offer.notes.startsWith('{') ? offer.notes : ''),
-        validity: offer.payload?.validity || '30 giorni',
-        payment: offer.payload?.payment || '',
-        shipping: offer.payload?.shipping || '',
-        role: offer.agent_code || currentUser?.agentCode || 'AG01',
-        isRevision: asRevision,
+        draftId: draftMode ? (doc.id || '') : undefined,
+        draftNumber: draftMode ? (doc.number || docNumber) : undefined,
+        isDraft: draftMode,
+        originOfferNumber: draftMode ? undefined : doc.number,
+        customer: doc.customer_id || '',
+        customerName: doc.customer_name || doc.customerName || '',
+        notes: doc.payload?.notes || (typeof doc.notes === 'string' && !doc.notes.startsWith('{') ? doc.notes : ''),
+        validity: doc.payload?.validity || '30 giorni',
+        payment: doc.payload?.payment || '',
+        shipping: doc.payload?.shipping || '',
+        role: doc.agent_code || currentUser?.agentCode || 'AG01',
+        isRevision: !draftMode && asRevision,
         items: lines.map(l => ({
           product: {
             code: l.code,
@@ -1175,13 +1252,112 @@
 
       localStorage.setItem('offer-demo', JSON.stringify(offerState));
       localStorage.setItem('offer-editing-info', JSON.stringify({
-        originOfferNumber: offer.number,
-        isRevision: asRevision,
-        customerName: offer.customer_name,
-        customerId: offer.customer_id
+        originOfferNumber: draftMode ? '' : doc.number,
+        draftNumber: draftMode ? doc.number : '',
+        isRevision: !draftMode && asRevision,
+        isDraft: draftMode,
+        customerName: doc.customer_name,
+        customerId: doc.customer_id
       }));
 
-      window.location.href = `/offerta?${asRevision ? 'revision' : 'edit'}=${encodeURIComponent(offer.number)}`;
+      const modeParam = draftMode ? 'draft' : (asRevision ? 'revision' : 'edit');
+      let nextRevQuery = '';
+      if (!draftMode && asRevision && doc.number) {
+        const base = String(doc.number).replace(/-R\d+$/i, '');
+        let maxRev = 0;
+        for (const p of allPractices) {
+          const pNum = String(p.number || '');
+          if (pNum === base) continue;
+          const m = pNum.match(new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-R(\\d+)$`, 'i'));
+          if (m) maxRev = Math.max(maxRev, parseInt(m[1], 10));
+        }
+        nextRevQuery = `&nextRev=${encodeURIComponent(`${base}-R${maxRev + 1}`)}`;
+      }
+      window.location.href = `/offerta?type=${docTypeParam}&${modeParam}=${encodeURIComponent(doc.number)}${nextRevQuery}`;
+    }
+
+    async function deleteSavedDraft(docNumber) {
+      const doc = allPractices.find(p => p.number === docNumber || p.id === docNumber);
+      if (!doc || !isDraftPractice(doc)) return;
+      const isOrder = doc.type === 'Ordine' || doc.documentType === 'order' || String(doc.number || '').toUpperCase().startsWith('ORD-');
+      if (!confirm(`Vuoi eliminare definitivamente la bozza ${doc.number} (${doc.customer_name || ''})?`)) return;
+
+      try {
+        if (!doc._localOnly) {
+          const rawRepo = window.companyConfig?.repository?.spreadsheetId;
+          const repoId = (rawRepo && rawRepo.length >= 20 && !rawRepo.includes('1mnW')) ? rawRepo : '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
+          await api('drafts/delete', {
+            method: 'POST',
+            body: JSON.stringify({
+              id: doc.id,
+              number: doc.number,
+              type: doc.type,
+              documentType: isOrder ? 'order' : 'offer',
+              spreadsheetId: repoId
+            })
+          });
+        }
+        try {
+          const ld = JSON.parse(localStorage.getItem('oa_local_drafts') || '[]');
+          localStorage.setItem('oa_local_drafts', JSON.stringify(ld.filter(x => x.number !== doc.number && x.id !== doc.id)));
+          const demo = JSON.parse(localStorage.getItem('offer-demo') || 'null');
+          if (demo && (demo.draftNumber === doc.number || (doc.id && demo.draftId === doc.id))) {
+            localStorage.removeItem('offer-demo');
+          }
+        } catch { }
+        localStorage.removeItem('oa_cached_practices');
+        await load();
+      } catch (err) {
+        alert(`Errore eliminazione bozza: ${err.message}`);
+      }
+    }
+
+    async function sendSavedDraft(docNumber) {
+      const doc = allPractices.find(p => p.number === docNumber || p.id === docNumber);
+      if (!doc) return;
+      const lines = doc.payload?.lines || doc.lines || [];
+      if (!lines.length) {
+        alert('Questa bozza non ha ancora articoli: la riapro nell’editor per completarla prima dell’invio.');
+        openOfferInEditor(docNumber, false, true);
+        return;
+      }
+      const isOrder = doc.type === 'Ordine' || doc.documentType === 'order' || String(doc.number || '').toUpperCase().startsWith('ORD-');
+      if (!confirm(`Vuoi inviare definitivamente in azienda ${isOrder ? "l'ordine" : "l'offerta"} ${doc.number} (${doc.customer_name || ''})?`)) return;
+
+      try {
+        const rawRepo = window.companyConfig?.repository?.spreadsheetId;
+        const repoId = (rawRepo && rawRepo.length >= 20 && !rawRepo.includes('1mnW')) ? rawRepo : '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
+        const body = {
+          id: doc.id,
+          spreadsheetId: repoId,
+          repositorySpreadsheetId: repoId,
+          status: 'submitted',
+          isDraft: false,
+          agentCode: doc.agent_code || currentUser?.agentCode || 'AG01',
+          agentName: doc.agent_name || currentUser?.name || 'Agente',
+          customerId: doc.customer_id || '',
+          customerName: doc.customer_name || doc.customerName || '',
+          total: Number(doc.total) || 0,
+          payload: { ...(doc.payload || {}), isDraft: false, lines }
+        };
+        if (isOrder) body.orderNumber = doc.number;
+        else body.offerNumber = doc.number;
+
+        await api(isOrder ? 'orders' : 'offers', {
+          method: 'POST',
+          body: JSON.stringify(body)
+        });
+        // Remove from local drafts if present
+        try {
+          const ld = JSON.parse(localStorage.getItem('oa_local_drafts') || '[]');
+          localStorage.setItem('oa_local_drafts', JSON.stringify(ld.filter(x => x.number !== doc.number && x.id !== doc.id)));
+        } catch { }
+        localStorage.removeItem('oa_cached_practices');
+        alert(`${isOrder ? 'Ordine' : 'Offerta'} ${doc.number} inviato in azienda con successo!`);
+        await load();
+      } catch (err) {
+        alert(`Errore invio: ${err.message}`);
+      }
     }
 
     async function convertOfferToOrder(offerNumber) {
@@ -1273,10 +1449,32 @@
         const regParam = `?id=${encodeURIComponent(repoId)}`;
         const [a, b] = await Promise.all([api(`offers${regParam}`), api(`orders${regParam}`)]);
 
-        allPractices = [
+        const cloudPractices = [
           ...(a.offers || []).map(x => ({ ...x, type: 'Offerta', number: x.offer_number || x.offerNumber || x.number })),
           ...(b.orders || []).map(x => ({ ...x, type: 'Ordine', number: x.order_number || x.orderNumber || x.number }))
-        ].sort((x, y) => String(y.updated_at || y.submitted_at || '').localeCompare(String(x.updated_at || x.submitted_at || '')));
+        ];
+
+        // Merge any local drafts not yet present on Google Sheets (and clean up any that were already submitted)
+        let localDrafts = [];
+        try { localDrafts = JSON.parse(localStorage.getItem('oa_local_drafts') || '[]'); } catch { }
+        const cloudByNum = new Map(cloudPractices.map(p => [String(p.number || ''), p]));
+        const cloudById = new Map(cloudPractices.map(p => [String(p.id || ''), p]));
+        const remainingLocal = [];
+        const extraLocalToShow = [];
+        for (const ld of (Array.isArray(localDrafts) ? localDrafts : [])) {
+          const hit = (ld.number && cloudByNum.get(String(ld.number))) || (ld.id && cloudById.get(String(ld.id)));
+          if (hit) {
+            // If cloud already has it as submitted, drop from local drafts; if still draft on cloud, keep local cache aligned
+            if (isDraftPractice(hit)) remainingLocal.push({ ...ld, synced_cloud: true });
+          } else {
+            remainingLocal.push(ld);
+            extraLocalToShow.push({ ...ld, _localOnly: true });
+          }
+        }
+        try { localStorage.setItem('oa_local_drafts', JSON.stringify(remainingLocal)); } catch { }
+
+        allPractices = [...cloudPractices, ...extraLocalToShow]
+          .sort((x, y) => String(y.updated_at || y.submitted_at || '').localeCompare(String(x.updated_at || x.submitted_at || '')));
 
         localStorage.setItem('oa_cached_practices', JSON.stringify(allPractices));
         const sDot = $('statusDot');
@@ -1338,7 +1536,6 @@
       location.reload();
     };
 
-    $('refresh').onclick = load;
     load();
   </script>
 </body>

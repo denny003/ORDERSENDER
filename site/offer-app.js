@@ -464,12 +464,12 @@ function customerData() {
   return findClient($('customerSelect').value) || { name: '', city: '', address: '', province: '', postalCode: '', id: '' };
 }
 
-function renderCustomers(preferred = '') {
+function renderCustomers(preferred = '', preservePayment = false) {
   const current = preferred || $('customerSelect').value, role = currentRole(), visible = visibleClients();
   if (!visible.length) {
     $('customerSelect').innerHTML = '<option value="">-- Nessun cliente registrato nel foglio Google Drive --</option>';
     $('assignedAgent').disabled = role.startsWith('AG');
-    showCustomer();
+    showCustomer(preservePayment);
     return;
   }
   $('customerSelect').innerHTML = '<option value="">Seleziona un cliente…</option>' + visible.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.city)}${role === 'ADMIN' && c.agentId !== 'UNASSIGNED' ? ` · ${esc(agentById[c.agentId]?.name || c.sourceAgent)}` : ''}${role === 'ADMIN' && c.agentId === 'UNASSIGNED' ? ' · non assegnato' : ''}</option>`).join('');
@@ -477,18 +477,18 @@ function renderCustomers(preferred = '') {
   const agentRole = role.startsWith('AG');
   $('assignedAgent').disabled = agentRole;
   if (agentRole) $('assignedAgent').value = role;
-  showCustomer();
+  showCustomer(preservePayment);
 }
 
-function showCustomer() {
+function showCustomer(preservePayment = false) {
   const c = customerData();
   if (!c.name) {
     $('customerDetails').classList.add('hidden');
     return;
   }
 
-  // Pre-imposta il pagamento concordato del cliente se presente in anagrafica
-  if (c.payment) {
+  // Pre-imposta il pagamento concordato del cliente se presente in anagrafica (senza sovrascrivere un pagamento già salvato in bozza/revisione)
+  if (c.payment && !preservePayment) {
     const paySelect = $('payment');
     const existingOpt = [...paySelect.options].find(o => o.value.toLowerCase() === c.payment.toLowerCase() || o.text.toLowerCase() === c.payment.toLowerCase());
     if (existingOpt) {
@@ -792,6 +792,69 @@ function currentPaymentValue() {
   return p.value;
 }
 
+let editingOriginOffer = '';
+let currentDraftId = '';
+let currentDraftNumber = '';
+let isEditingDraft = false;
+
+function getLocalDrafts() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('oa_local_drafts') || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function upsertLocalDraft(payload, syncedCloud = false) {
+  const number = payload.orderNumber || payload.offerNumber;
+  const isOrder = Boolean(payload.orderNumber || documentType === 'order');
+  const now = new Date().toISOString();
+  const drafts = getLocalDrafts();
+  const existingIdx = drafts.findIndex(d => (payload.id && d.id === payload.id) || (number && d.number === number));
+  const entry = {
+    id: payload.id,
+    number,
+    offer_number: isOrder ? undefined : number,
+    order_number: isOrder ? number : undefined,
+    offerNumber: isOrder ? undefined : number,
+    orderNumber: isOrder ? number : undefined,
+    type: isOrder ? 'Ordine' : 'Offerta',
+    documentType: isOrder ? 'order' : 'offer',
+    submitted_at: existingIdx >= 0 ? (drafts[existingIdx].submitted_at || now) : now,
+    updated_at: now,
+    agent_code: payload.agentCode,
+    agent_name: payload.agentName,
+    customer_id: payload.customerId,
+    customer_name: payload.customerName,
+    customerName: payload.customerName,
+    total: Number(payload.total) || 0,
+    currency: 'EUR',
+    status: 'Bozza (non inviata)',
+    raw_status: 'draft',
+    outcome: 'Bozza (non inviata)',
+    workflow_status: 'bozza',
+    is_draft: true,
+    synced_cloud: syncedCloud,
+    notes: payload.payload?.notes || '',
+    payload: payload.payload,
+    lines: payload.payload?.lines || []
+  };
+  if (existingIdx >= 0) drafts[existingIdx] = entry;
+  else drafts.unshift(entry);
+  try { localStorage.setItem('oa_local_drafts', JSON.stringify(drafts)); } catch { }
+  return entry;
+}
+
+function removeLocalDraft(number, id) {
+  const drafts = getLocalDrafts().filter(d => {
+    if (id && d.id === id) return false;
+    if (number && d.number === number) return false;
+    return true;
+  });
+  try { localStorage.setItem('oa_local_drafts', JSON.stringify(drafts)); } catch { }
+}
+
 function persistOffer() {
   localStorage.setItem('offer-demo', JSON.stringify({
     items,
@@ -800,17 +863,22 @@ function persistOffer() {
     validity: $('validity').value,
     payment: currentPaymentValue(),
     shipping: $('shipping').value,
-    role: currentRole()
+    role: currentRole(),
+    draftId: currentDraftId || undefined,
+    draftNumber: currentDraftNumber || undefined,
+    isDraft: isEditingDraft || undefined,
+    originOfferNumber: editingOriginOffer || undefined
   }));
 }
-
-let editingOriginOffer = '';
 
 function restoreOffer() {
   try {
     const d = JSON.parse(localStorage.getItem('offer-demo'));
     if (!d) return;
     if (d.originOfferNumber) editingOriginOffer = d.originOfferNumber;
+    if (d.draftId) currentDraftId = d.draftId;
+    if (d.draftNumber) currentDraftNumber = d.draftNumber;
+    if (d.isDraft) isEditingDraft = true;
     items = (d.items || []).map(i => {
       const existingProd = products.find(p => p.code === i.product?.code);
       return {
@@ -821,6 +889,12 @@ function restoreOffer() {
       };
     });
     if (d.role && [...$('roleSelect').options].some(o => o.value === d.role)) $('roleSelect').value = d.role;
+    let targetClient = d.customer;
+    if (d.customerName) {
+      const match = visibleClients().find(c => (c.name && c.name.toLowerCase() === d.customerName.toLowerCase()) || String(c.id) === String(d.customer));
+      if (match) targetClient = match.id;
+    }
+    renderCustomers(targetClient || '', Boolean(d.payment));
     $('notes').value = d.notes || '';
     $('validity').value = d.validity || '30 giorni';
     if (d.payment) {
@@ -838,24 +912,19 @@ function restoreOffer() {
       }
     }
     if (d.shipping) $('shipping').value = d.shipping;
-    let targetClient = d.customer;
-    if (d.customerName) {
-      const match = visibleClients().find(c => (c.name && c.name.toLowerCase() === d.customerName.toLowerCase()) || String(c.id) === String(d.customer));
-      if (match) targetClient = match.id;
-    }
-    renderCustomers(targetClient || '');
+    persistOffer();
   } catch (err) {
     console.warn('Errore restoreOffer:', err);
   }
 }
 
-function updateRoleView() {
+function updateRoleView(preservePayment = false) {
   const role = currentRole(), agent = currentAgent();
   localStorage.setItem('offer-role', role);
   $('agentIdentity').textContent = role === 'ADMIN' ? 'Amministrazione' : role.startsWith('AREA_') ? `Capo area · ${agent.name}` : `${agent.id.replace('AG', 'Agente ')} · ${agent.name}`;
   const isAdmin = currentUser?.role === 'admin' || (role === 'ADMIN' && !currentUser);
   document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
-  renderCustomers();
+  renderCustomers('', preservePayment);
   persistOffer();
   $('offerCode').textContent = offerNumber();
 }
@@ -876,6 +945,7 @@ function canExport() {
 }
 
 function offerNumber() {
+  if (currentDraftNumber) return currentDraftNumber;
   const role = currentAgentId();
   const storage = documentType === 'order' ? 'order-numbers' : 'offer-numbers';
   const saved = JSON.parse(localStorage.getItem(storage) || '{}');
@@ -915,8 +985,10 @@ function exportExcel() {
   toast('File Excel generato');
 }
 
-function submissionPayload() {
+function submissionPayload(opts = {}) {
+  const isDraft = Boolean(opts.isDraft);
   const c = customerData(), t = totals(), number = offerNumber();
+  if (!currentDraftId) currentDraftId = crypto.randomUUID();
   let agent = currentAgent();
   if (currentRole() === 'ADMIN') {
     const custAgent = (c && c.agentId) ? (agentById[c.agentId] || AGENTS.find(a => a.id === c.agentId || a.code === c.agentId)) : null;
@@ -925,10 +997,12 @@ function submissionPayload() {
   const rawRepo = window.companyConfig?.repository?.spreadsheetId;
   const repoId = (rawRepo && rawRepo.length >= 20 && !rawRepo.includes('1mnW')) ? rawRepo : '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
   const base = {
-    id: localStorage.getItem(`submission-${number}`) || crypto.randomUUID(),
+    id: currentDraftId,
     spreadsheetId: repoId,
     repositorySpreadsheetId: repoId,
     originOfferId: editingOriginOffer || undefined,
+    status: isDraft ? 'draft' : 'submitted',
+    isDraft,
     agentCode: agent.id,
     agentName: agent.name,
     customerId: c.id,
@@ -936,6 +1010,7 @@ function submissionPayload() {
     total: t.grand,
     payload: {
       company: { ...companyProfile },
+      isDraft,
       payment: currentPaymentValue(),
       shipping: $('shipping').value,
       validity: $('validity').value,
@@ -1004,6 +1079,76 @@ async function sendSubmission(payload) {
   return data;
 }
 
+function showDraftBanner(docNum, syncedCloud) {
+  let banner = $('draftBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'draftBanner';
+    banner.style.cssText = 'background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:10px 14px; border-radius:8px; margin: 12px 0; font-size:.86rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;';
+    const titleSection = document.querySelector('.dense-title');
+    if (titleSection && titleSection.parentNode) {
+      titleSection.parentNode.insertBefore(banner, titleSection.nextSibling);
+    }
+  }
+  const where = syncedCloud ? 'salvata su Google Sheets (visibile da tutti i dispositivi)' : 'salvata sul dispositivo';
+  banner.innerHTML = `
+    <div>
+      <strong>📝 Bozza ${esc(docNum)} — NON ancora inviata in azienda</strong>
+      <div style="font-size:.78rem; color:#b45309; margin-top:2px;">Pratica ${where}. Puoi chiudere, riaprirla dal Registro o dalla scheda Cliente e inviarla solo quando tutte le revisioni sono pronte.</div>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <a href="/index.html" class="btn secondary" style="padding:4px 10px; font-size:.78rem; text-decoration:none;">Vai al Registro</a>
+    </div>
+  `;
+}
+
+async function saveDraft() {
+  persistOffer();
+  const c = customerData();
+  if (!c || !c.name) {
+    toast('Seleziona prima un cliente per salvare la bozza nel Registro');
+    return;
+  }
+
+  const number = offerNumber();
+  currentDraftNumber = number;
+  isEditingDraft = true;
+  const payload = submissionPayload({ isDraft: true });
+  persistOffer();
+  upsertLocalDraft(payload, false);
+
+  const btn = $('saveBtn');
+  const prevText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Salvataggio bozza…';
+
+  if (!navigator.onLine) {
+    btn.disabled = false;
+    btn.textContent = prevText;
+    showDraftBanner(number, false);
+    if ($('syncLabel')) $('syncLabel').textContent = '📝 Bozza salvata in locale';
+    toast('Bozza salvata sul dispositivo (visibile nel Registro pratiche)');
+    return;
+  }
+
+  try {
+    await sendSubmission(payload);
+    upsertLocalDraft(payload, true);
+    localStorage.removeItem('oa_cached_practices');
+    showDraftBanner(number, true);
+    if ($('syncLabel')) $('syncLabel').textContent = '📝 Bozza salvata su Google Sheets';
+    toast(`${documentType === 'order' ? 'Ordine' : 'Offerta'} salvato come BOZZA (non ancora inviato in azienda)`);
+  } catch (err) {
+    console.warn('Errore salvataggio bozza su cloud, mantenuta in locale:', err.message);
+    showDraftBanner(number, false);
+    if ($('syncLabel')) $('syncLabel').textContent = '📝 Bozza salvata in locale';
+    toast('Bozza salvata sul dispositivo (visibile nel Registro pratiche)');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevText;
+  }
+}
+
 async function submitOffer() {
   if (!canExport()) return;
   const c = customerData();
@@ -1011,7 +1156,8 @@ async function submitOffer() {
     toast('Seleziona il cliente prima dell’invio');
     return;
   }
-  const payload = submissionPayload();
+  const payload = submissionPayload({ isDraft: false });
+  const docNum = payload.orderNumber || payload.offerNumber;
   $('submitBtn').disabled = true;
   $('submitBtn').textContent = 'Registrazione su Google Sheets…';
 
@@ -1019,6 +1165,7 @@ async function submitOffer() {
     const outbox = JSON.parse(localStorage.getItem('offer-outbox') || '[]');
     if (!outbox.some(o => o.id === payload.id)) outbox.push({ ...payload, documentType });
     localStorage.setItem('offer-outbox', JSON.stringify(outbox));
+    removeLocalDraft(docNum, payload.id);
     toast(`${documentType === 'order' ? 'Ordine' : 'Offerta'} in coda: sarà registrato sul foglio appena torna la linea`);
     $('submitBtn').textContent = 'In coda offline';
     return;
@@ -1026,16 +1173,17 @@ async function submitOffer() {
 
   try {
     await sendSubmission(payload);
+    removeLocalDraft(docNum, payload.id);
     localStorage.removeItem('offer-demo');
     localStorage.removeItem('offer-editing-info');
     localStorage.removeItem(documentType === 'order' ? 'order-numbers' : 'offer-numbers');
     localStorage.removeItem('oa_cached_practices');
-    toast(`${documentType === 'order' ? 'Ordine' : 'Offerta'} registrato con successo nel foglio Google`);
+    toast(`${documentType === 'order' ? 'Ordine' : 'Offerta'} inviato in azienda e registrato su Google Sheets`);
     setTimeout(() => location.href = '/', 900);
   } catch (error) {
     toast(error.message || 'Invio non riuscito');
     $('submitBtn').disabled = false;
-    $('submitBtn').textContent = 'Invia in azienda';
+    $('submitBtn').textContent = documentType === 'order' ? 'Invia ordine' : 'Invia offerta';
   }
 }
 
@@ -1204,8 +1352,8 @@ function bindEvents() {
     if (!e.target.closest('.product-picker')) $('productResults').classList.add('hidden');
   });
 
-  $('customerSelect').onchange = showCustomer;
-  $('roleSelect').onchange = updateRoleView;
+  $('customerSelect').onchange = () => showCustomer(false);
+  $('roleSelect').onchange = () => updateRoleView(false);
   $('catalogBtn').onclick = () => {
     $('catalogPanel').classList.remove('hidden');
     catalogLimit = 80;
@@ -1266,10 +1414,7 @@ function bindEvents() {
   });
 
   $('notes').oninput = persistOffer;
-  $('saveBtn').onclick = () => {
-    persistOffer();
-    toast('Bozza salvata sul dispositivo');
-  };
+  $('saveBtn').onclick = saveDraft;
   $('excelBtn').onclick = exportExcel;
   $('printBtn').onclick = () => {
     if (!canExport()) return;
@@ -1424,29 +1569,49 @@ async function start() {
   renderCustomers();
 
   const params = new URLSearchParams(location.search);
+  const draftParam = params.get('draft');
   const revParam = params.get('revision') || params.get('edit');
   documentType = params.get('type') === 'order' ? 'order' : 'offer';
+  if (!params.get('type') && (draftParam || revParam)) {
+    const refStr = String(draftParam || revParam).toUpperCase();
+    if (refStr.startsWith('ORD-')) documentType = 'order';
+  }
 
-  if (revParam) {
-    documentType = 'offer';
+  if (draftParam) {
+    isEditingDraft = true;
+    currentDraftNumber = draftParam;
+    $('documentTitle').textContent = documentType === 'order' ? 'BOZZA ORDINE CLIENTE' : 'BOZZA OFFERTA CLIENTE';
+    $('grandLabel').textContent = documentType === 'order' ? 'TOTALE ORDINE' : 'TOTALE OFFERTA';
+    $('submitBtn').textContent = documentType === 'order' ? 'Invia ordine' : 'Invia offerta';
+    document.title = `Bozza ${draftParam}`;
+  } else if (revParam) {
     editingOriginOffer = revParam;
     const isRev = !params.get('edit');
-    $('documentTitle').textContent = isRev ? 'REVISIONE OFFERTA' : 'MODIFICA OFFERTA';
-    $('grandLabel').textContent = 'TOTALE OFFERTA';
-    $('submitBtn').textContent = isRev ? 'Registra revisione su Google Sheets' : 'Aggiorna offerta su Google Sheets';
+    const isOrd = documentType === 'order';
+    $('documentTitle').textContent = isOrd
+      ? (isRev ? 'REVISIONE ORDINE' : 'MODIFICA ORDINE')
+      : (isRev ? 'REVISIONE OFFERTA' : 'MODIFICA OFFERTA');
+    $('grandLabel').textContent = isOrd ? 'TOTALE ORDINE' : 'TOTALE OFFERTA';
+    $('submitBtn').textContent = isRev
+      ? (isOrd ? 'Invia revisione ordine' : 'Registra revisione su Google Sheets')
+      : (isOrd ? 'Aggiorna ordine su Google Sheets' : 'Aggiorna offerta su Google Sheets');
     document.title = isRev ? `Revisione ${revParam}` : `Modifica ${revParam}`;
 
-    // Calcola il nuovo numero di revisione progressivo
+    // Calcola il nuovo numero di revisione progressivo (rispettando nextRev se già calcolato dal Registro)
+    const explicitNextRev = params.get('nextRev');
     const base = revParam.replace(/-R\d+$/i, '');
     let revIdx = 1;
     const m = revParam.match(/-R(\d+)$/i);
     if (m) revIdx = parseInt(m[1], 10) + 1;
-    const nextRevNum = isRev ? `${base}-R${revIdx}` : revParam;
+    const nextRevNum = isRev ? (explicitNextRev || `${base}-R${revIdx}`) : revParam;
 
-    const savedNumbers = JSON.parse(localStorage.getItem('offer-numbers') || '{}');
+    currentDraftId = crypto.randomUUID();
+    currentDraftNumber = nextRevNum;
+    const storageKey = isOrd ? 'order-numbers' : 'offer-numbers';
+    const savedNumbers = JSON.parse(localStorage.getItem(storageKey) || '{}');
     const roleId = currentAgentId();
     savedNumbers[roleId] = nextRevNum;
-    localStorage.setItem('offer-numbers', JSON.stringify(savedNumbers));
+    localStorage.setItem(storageKey, JSON.stringify(savedNumbers));
   } else {
     $('documentTitle').textContent = documentType === 'order' ? 'ORDINE CLIENTE' : 'OFFERTA CLIENTE';
     $('grandLabel').textContent = documentType === 'order' ? 'TOTALE ORDINE' : 'TOTALE OFFERTA';
@@ -1456,7 +1621,10 @@ async function start() {
 
   $('offerCode').textContent = offerNumber();
 
-  if (params.get('new') === '1' && !revParam) {
+  if (params.get('new') === '1' && !revParam && !draftParam) {
+    currentDraftId = '';
+    currentDraftNumber = '';
+    isEditingDraft = false;
     localStorage.removeItem('offer-demo');
     localStorage.removeItem('offer-editing-info');
     localStorage.removeItem(documentType === 'order' ? 'order-numbers' : 'offer-numbers');
@@ -1488,7 +1656,62 @@ async function start() {
     await loadData();
     roleOptions();
     updateFilters();
+    if (draftParam) {
+      // Se offer-demo non corrisponde alla bozza richiesta (es. aperta da un altro link/dispositivo), carica da oa_local_drafts o dal cloud
+      let currentDemo = null;
+      try { currentDemo = JSON.parse(localStorage.getItem('offer-demo') || 'null'); } catch { }
+      if (!currentDemo || currentDemo.draftNumber !== draftParam) {
+        let foundDraft = getLocalDrafts().find(d => d.number === draftParam || d.id === draftParam);
+        if (!foundDraft && navigator.onLine) {
+          try {
+            const rawRepo = window.companyConfig?.repository?.spreadsheetId;
+            const repoId = (rawRepo && rawRepo.length >= 20 && !rawRepo.includes('1mnW')) ? rawRepo : '1Hi1Nppj4szI4UwfSeC632KkpF0dEQjqxnIVIenn-Fjc';
+            const hdrs = { accept: 'application/json' };
+            const token = localStorage.getItem('oa_session_token');
+            if (token) hdrs['Authorization'] = 'Bearer ' + token;
+            const ep = documentType === 'order' ? 'orders' : 'offers';
+            const r = await fetch(`/api/${ep}?id=${encodeURIComponent(repoId)}`, { credentials: 'same-origin', headers: hdrs });
+            if (r.ok) {
+              const d = await r.json();
+              const list = d.orders || d.offers || [];
+              foundDraft = list.find(x => x.number === draftParam || x.id === draftParam || x.order_number === draftParam || x.offer_number === draftParam);
+            }
+          } catch { }
+        }
+        if (foundDraft) {
+          const lines = foundDraft.payload?.lines || foundDraft.lines || [];
+          localStorage.setItem('offer-demo', JSON.stringify({
+            draftId: foundDraft.id || '',
+            draftNumber: foundDraft.number || draftParam,
+            isDraft: true,
+            customer: foundDraft.customer_id || '',
+            customerName: foundDraft.customer_name || foundDraft.customerName || '',
+            notes: foundDraft.payload?.notes || (typeof foundDraft.notes === 'string' && !foundDraft.notes.startsWith('{') ? foundDraft.notes : ''),
+            validity: foundDraft.payload?.validity || '30 giorni',
+            payment: foundDraft.payload?.payment || '',
+            shipping: foundDraft.payload?.shipping || '',
+            role: foundDraft.agent_code || currentAgentId() || 'AG01',
+            items: lines.map(l => ({
+              product: {
+                code: l.code,
+                description: l.description,
+                price: Number(l.listPrice) || 0,
+                vat: Number(l.vat) || 22,
+                brand: l.brand || '',
+                stock: 99
+              },
+              qty: Number(l.quantity) || 1,
+              discounts: l.discounts || [0, 0, 0, 0],
+              markup: Number(l.markup) || 0
+            }))
+          }));
+        }
+      }
+    }
     restoreOffer();
+    if (draftParam) {
+      showDraftBanner(currentDraftNumber || draftParam, navigator.onLine);
+    }
     if (params.get('clientId') || params.get('client')) {
       const qId = (params.get('clientId') || '').trim();
       const qClient = decodeURIComponent(params.get('client') || '').trim().toLowerCase();
@@ -1501,7 +1724,7 @@ async function start() {
         showCustomer();
       }
     }
-    updateRoleView();
+    updateRoleView(true);
     renderOffer();
     renderCatalog();
     renderCompanyProfile();
@@ -1512,15 +1735,16 @@ async function start() {
         banner = document.createElement('div');
         banner.id = 'revisionBanner';
         banner.style.cssText = 'background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:10px 14px; border-radius:8px; margin: 12px 0; font-size:.88rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;';
-        const container = document.querySelector('.main-head') || $('app');
+        const container = document.querySelector('.dense-title') || document.querySelector('.main-head') || $('app');
         if (container && container.parentNode) {
           container.parentNode.insertBefore(banner, container.nextSibling);
         }
       }
+      const docWord = documentType === 'order' ? 'Ordine' : 'Offerta';
       banner.innerHTML = `
         <div>
-          <strong>✏️ Revisione Offerta:</strong> Stai lavorando sui dati dell'offerta originale <code>${esc(revParam)}</code>.
-          <div style="font-size:.78rem; color:#2563eb; margin-top:2px;">Tutti gli articoli sono stati ricaricati. Puoi aggiungerne altri dal catalogo, variare quantità o prezzi, e ristampare o confermare.</div>
+          <strong>✏️ Revisione ${docWord}:</strong> Stai lavorando sui dati del documento originale <code>${esc(revParam)}</code> (la casa mandante manterrà lo storico delle revisioni).
+          <div style="font-size:.78rem; color:#2563eb; margin-top:2px;">Tutti gli articoli sono stati ricaricati. Puoi aggiungerne altri, variare quantità o prezzi, salvare in bozza o inviare la revisione.</div>
         </div>
         <a href="/index.html" class="btn secondary" style="padding:4px 10px; font-size:.78rem; text-decoration:none;">Torna al Registro</a>
       `;

@@ -2473,7 +2473,12 @@
         const res = await fetch(`/api/orders?id=${encodeURIComponent(repoId)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        allOrders = data.orders || [];
+        // Exclude unsent agent drafts ("bozza") from company warehouse & DDT pipeline until actually submitted
+        allOrders = (data.orders || []).filter(o =>
+          !o.is_draft &&
+          o.workflow_status !== 'bozza' &&
+          String(o.raw_status || '').toLowerCase().trim() !== 'draft'
+        );
         updateStats();
         renderOrders();
       } catch (err) {
